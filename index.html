@@ -84,6 +84,11 @@
 
       <main class="viewport" id="viewport">
 
+        <div class="quiet-bar" id="quietBar" hidden>
+          <span>安静模式 · 画面已变简单</span>
+          <button id="quietExit">退出</button>
+        </div>
+
         <!-- ============ 01 启动 / 欢迎页 ============ -->
         <section class="screen" id="scr-welcome" data-name="启动 · 欢迎页">
           <div class="content no-tab">
@@ -155,6 +160,15 @@
                 <div id="homeTimeLabel" style="font-size:12px;color:var(--ink-3);font-weight:600;letter-spacing:.08em;margin-bottom:4px">周三 · 放学后</div>
                 <h1 class="h1" id="homeName">我的今日岛</h1>
               </div>
+            </div>
+
+            <div class="sos-row">
+              <button class="sos-chip" id="sosBtn">
+                <svg class="ic"><use href="#i-heart"/></svg>现在很难受
+              </button>
+              <button class="quiet-chip" id="quietChip" aria-pressed="false">
+                <svg class="ic"><use href="#i-leaf"/></svg>安静模式
+              </button>
             </div>
 
             <div class="anchor-strip" id="anchorStrip">
@@ -640,6 +654,7 @@
             <div class="card day-card">
               <div class="day-strip" id="dayStrip"></div>
               <p class="tiny-note" id="weekNote" style="text-align:left;margin-top:10px"></p>
+              <p class="tiny-note" id="daysNote" style="text-align:left;margin-top:4px"></p>
             </div>
 
             <div class="sec-label">陪伴收藏 · 小岛记得的温柔 <span>只收「我做到了」</span></div>
@@ -807,7 +822,7 @@
                   <div class="set-name">孩子的名字</div>
                   <div class="set-desc">首页和小岛宠物都会用它</div>
                 </div>
-                <input class="praise-input" id="pName" value="" maxlength="8" style="width:110px;text-align:right" aria-label="孩子的名字">
+                <input class="praise-input" id="pName" value="" maxlength="8" placeholder="写名字" style="width:110px;text-align:right" aria-label="孩子的名字">
               </div>
               <div class="set-row">
                 <div>
@@ -841,6 +856,20 @@
               </div>
               <div class="set-row">
                 <div>
+                  <div class="set-name">自动朗读</div>
+                  <div class="set-desc">进入孩子端页面时，自动把主要文字读出来</div>
+                </div>
+                <button class="switch" id="pAutoRead" role="switch" aria-checked="false" aria-label="自动朗读"></button>
+              </div>
+              <div class="set-row">
+                <div>
+                  <div class="set-name">安静模式（低刺激）</div>
+                  <div class="set-desc">关掉动效与装饰，只留一个更大的主按钮</div>
+                </div>
+                <button class="switch" id="pQuiet" role="switch" aria-checked="false" aria-label="安静模式"></button>
+              </div>
+              <div class="set-row">
+                <div>
                   <div class="set-name">找线索不给最终答案</div>
                   <div class="set-desc">只提供画图、类似小题和下一小步</div>
                 </div>
@@ -864,7 +893,16 @@
             </div>
 
             <div class="card observe-card">
-              <b>简短观察摘要</b>
+              <b>本周小结</b>
+              <p id="weekSummary">这 7 天小岛还没有记录。哪一天开始都可以，不用着急。</p>
+              <div class="btn-stack" style="margin-top:12px">
+                <button class="btn btn-ghost" id="weekCopy" style="min-height:44px;font-size:13.5px">复制这段文字</button>
+              </div>
+              <p class="tiny-note" style="text-align:left;margin-top:8px">不生成图表、不做排名。发给家人或老师看，都只是「他一直在回来」。</p>
+            </div>
+
+            <div class="card observe-card">
+              <b>简短观察摘要（累计）</b>
               <p id="pObserveText">这周小岛记下：安静练习 3 次，休息后回来很稳。没有分数，也不排名。</p>
             </div>
 
@@ -890,8 +928,11 @@
               <p class="body-sm">小岛不联网、没有服务器。即使断网，它也能完整使用。换设备或卸载前，你可以把数据导出成一份文件带走。</p>
               <div class="btn-stack" style="margin-top:14px">
                 <button class="btn btn-ghost" id="privacyExport" style="min-height:46px;font-size:14px">导出我的数据</button>
+                <button class="btn btn-ghost" id="privacyImport" style="min-height:46px;font-size:14px">从文件恢复数据</button>
+                <input type="file" id="privacyFile" accept="application/json,.json" hidden>
                 <button class="btn btn-ghost" id="privacyClear" style="min-height:46px;font-size:14px;color:#A65F4B">清除所有数据</button>
               </div>
+              <p class="tiny-note" style="text-align:left;margin-top:10px">换手机时：先在旧手机「导出我的数据」，再在新手机「从文件恢复数据」。</p>
             </div>
 
             <div class="card" style="background:linear-gradient(150deg,#F0E6C8,#E9DCB8);border-color:rgba(201,156,75,.25)">
@@ -901,7 +942,7 @@
 
             <div class="card">
               <div class="eyebrow" style="margin-bottom:6px">关于</div>
-              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">1.1.0</span></p>
+              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">1.2.0</span></p>
               <p class="tiny-note" style="text-align:left;margin-top:10px">不比较 · 不催促 · 不打分 · 纯本地运行</p>
             </div>
 
@@ -923,6 +964,24 @@
       </nav>
 
       <div class="toast" id="toast"><svg class="ic"><use href="#i-check"/></svg><span id="toastText">小岛记下了</span></div>
+
+      <!-- 家长小门门禁：按住 2 秒 -->
+      <div class="gate" id="parentGate" hidden>
+        <div class="gate-card">
+          <div class="gate-ring">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle class="track" cx="32" cy="32" r="26"/>
+              <circle class="fg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/>
+            </svg>
+            <button class="gate-hold" id="gateHold" aria-label="按住 2 秒进入家长小门">
+              <svg class="ic"><use href="#i-key"/></svg>
+            </button>
+          </div>
+          <h2 class="h2">家长小门</h2>
+          <p class="body-sm">这里是给大人用的。<br>按住圆圈 2 秒就能进来，孩子随手点不进来。</p>
+          <button class="link-btn" id="gateCancel">先回去</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>

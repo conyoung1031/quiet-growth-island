@@ -353,6 +353,15 @@ input{font-family:inherit;color:inherit}
 }
 .praise-input:focus{outline:none;border-bottom-color:var(--green)}
 
+/* 名字输入框：空值时也要一眼看得出"这里能写" */
+#pName{
+  background:var(--card-2);border:1px solid var(--hair);
+  border-radius:12px;padding:0 10px;height:40px;
+  font-size:14px;color:var(--ink);
+}
+#pName:focus{outline:none;border-color:var(--green)}
+#pName::placeholder{color:var(--ink-3);font-weight:500}
+
 /* 返回按钮 */
 .back-btn{
   width:36px;height:36px;border-radius:14px;flex:none;
@@ -1213,6 +1222,132 @@ body.native .toast{bottom:calc(104px + var(--safe-bottom))}
 }
 
 /* ===================== 真实产品升级：自定义小步 / 动态收藏卡 / 成长树年轮生命力 ===================== */
+
+/* ---------- 启动闸门 ----------
+   原生壳里安全区（状态栏/手势条）是首帧之后才注入的。
+   先显示会让内容在状态栏底下闪一下，所以等它就绪再显示。 */
+body.booting .device-screen{visibility:hidden}
+
+/* 「现在很难受」快速通道 + 安静模式开关 */
+.sos-row{display:flex;gap:8px;align-items:center;margin:-6px 2px 14px;flex-wrap:wrap}
+.sos-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  height:34px;padding:0 14px;border-radius:999px;
+  background:var(--rose-pale);border:1px solid rgba(190,123,91,.22);
+  font-size:12.5px;font-weight:700;color:#9A5A46;
+  box-shadow:var(--shadow-card);
+}
+.sos-chip .ic{width:14px;height:14px}
+.quiet-chip{
+  display:inline-flex;align-items:center;gap:5px;
+  height:34px;padding:0 12px;border-radius:999px;
+  background:var(--card);border:1px solid var(--hair-soft);
+  font-size:12px;font-weight:600;color:var(--ink-3);
+}
+.quiet-chip .ic{width:13px;height:13px}
+.quiet-chip.on{background:var(--sage-pale);border-color:transparent;color:var(--green-deep)}
+
+/* 安静模式提示条：钉在视口顶部，不占文档流（否则会把主按钮挤到 tab 栏底下） */
+.quiet-bar{
+  position:absolute;top:0;left:0;right:0;z-index:40;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 16px;
+  background:rgba(237,230,216,.96);
+  border-bottom:1px solid var(--hair-soft);
+  font-size:11.5px;font-weight:600;color:var(--ink-2);
+}
+.quiet-bar[hidden]{display:none}
+.quiet-bar button{
+  border:none;background:none;padding:4px 10px;border-radius:999px;
+  font-size:11.5px;font-weight:700;color:var(--green-deep);
+  background:rgba(255,255,255,.7);
+}
+/* 给提示条让出位置（要压过 #scr-welcome .content 的 padding-top:26px） */
+body.quiet .screen .content{padding-top:48px !important}
+/* 安静模式 = 更少：收起路线图、说明卡、图书馆这类"次要但占地方"的内容，
+   让唯一的主按钮始终落在首屏里 */
+body.quiet .sense-map,
+body.quiet .charge-card,
+body.quiet .rule-card,
+body.quiet .lib-strip,
+body.quiet .custom-task-row,
+body.quiet .action-chips,
+body.quiet .hint-label,
+body.quiet #hintChips,
+body.quiet .card-dark-teal,
+body.quiet .card-dark-green,
+body.quiet .rest-note,
+body.quiet #restAlts{display:none !important}
+
+/* 家长小门门禁 */
+.gate{
+  position:absolute;inset:0;z-index:80;
+  display:flex;align-items:center;justify-content:center;
+  padding:24px;
+  background:rgba(245,239,230,.96);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+}
+.gate[hidden]{display:none}
+.gate-card{
+  width:100%;max-width:300px;text-align:center;
+  background:var(--card);border:1px solid var(--hair-soft);
+  border-radius:26px;padding:26px 22px 16px;
+  box-shadow:0 20px 44px rgba(70,82,62,.12),inset 0 1px 0 rgba(255,255,255,.7);
+}
+.gate-ring{position:relative;width:104px;height:104px;margin:0 auto 14px}
+.gate-ring svg{width:104px;height:104px;transform:rotate(-90deg)}
+.gate-ring .track{fill:none;stroke:var(--hair);stroke-width:3}
+.gate-ring .fg{
+  fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;
+  transition:stroke-dashoffset .18s ease;
+}
+.gate-hold{
+  position:absolute;left:50%;top:50%;
+  width:78px;height:78px;margin:-39px 0 0 -39px;
+  border-radius:50%;border:none;
+  background:radial-gradient(circle at 50% 38%,#EAF1EA,#CFE0CF);
+  color:var(--green-deep);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 8px 18px rgba(70,82,62,.12);
+  touch-action:none;-webkit-user-select:none;user-select:none;
+}
+.gate-hold .ic{width:26px;height:26px}
+.gate-hold.holding{background:radial-gradient(circle at 50% 38%,#DCE7DA,#B9CDB5)}
+.gate-ring.holding .fg{stroke-dashoffset:0;transition:stroke-dashoffset 2s linear}
+.gate-card .h2{font-size:19px;margin-bottom:6px}
+.gate-card .body-sm{font-size:12.5px;line-height:1.75;color:var(--ink-2)}
+
+/* ---------- 安静模式：情绪上来时，孩子需要的是「更少」 ---------- */
+body.quiet *,body.quiet *::before,body.quiet *::after{
+  animation:none !important;transition:none !important;
+}
+body.quiet .island-pet,
+body.quiet .fireflies,
+body.quiet .hero::before,
+body.quiet .hero-art,
+body.quiet .card-dark-green::after,
+body.quiet .card-dark-teal::after,
+body.quiet .device-screen::after,
+body.quiet .tab-ind{display:none !important}
+body.quiet .device-screen{
+  background:var(--paper) !important;
+  filter:saturate(.8);
+}
+body.quiet .tabbar{background:rgba(253,251,244,.97)}
+body.quiet .tab{color:#8C968C}
+body.quiet .sos-row{display:none}
+/* 首页只留一件事 */
+body.quiet #scr-home .anchor-strip,
+body.quiet #scr-home .tiles,
+body.quiet #scr-home .mem-card,
+body.quiet #scr-home #restLink,
+body.quiet #scr-home #breatheCard{display:none !important}
+body.quiet .main-card .btn,
+body.quiet .btn-green,
+body.quiet .btn-teal,
+body.quiet .btn-orange{min-height:64px;font-size:17px}
+body.quiet .sub,body.quiet .tiny-note,body.quiet .link-btn{opacity:.55}
+body.quiet .card{box-shadow:none;border-color:var(--hair-soft)}
 
 /* 最近 7 天：只标"哪天来过"，不数连续、不打分 */
 .day-card{padding:16px 18px}

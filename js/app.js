@@ -35,13 +35,14 @@
     collected: {},
     history: {},
     day: '',
+    daysVisited: 0,
     stats: { calm: 0, breath: 0, move: 0, step: 0, rest: 0, clues: 0 },
     customTask: '',
     name: '',
     ageTier: 'mid',
     ageTierChosen: false,
     /* 家长设置：全部会持久化，刷新/重开不丢 */
-    settings: { suggest: 0, rest: 5, noAnswer: true, sound: true },
+    settings: { suggest: 0, rest: 5, noAnswer: true, sound: true, autoRead: false, quiet: false },
     praise: '',
     sessionDone: 0,
     bodyPick: null,
@@ -73,13 +74,14 @@
     var today = todayKey();
     if (S.day === today) return false;
     if (S.day) {
-      var n = Object.keys(S.records || {}).length;
-      if (n > 0) S.history[S.day] = { n: n };
+      var keys = Object.keys(S.records || {});
+      if (keys.length > 0) S.history[S.day] = { n: keys.length, k: keys };
       pruneHistory();
     }
     S.records = {};
     S.sessionDone = 0;
     S.day = today;
+    S.daysVisited = (S.daysVisited || 0) + 1; /* 累计天数：只会增加，不会因为断档而清零 */
     return true;
   }
 
@@ -128,18 +130,26 @@
         if ([3, 5, 10].indexOf(raw.settings.rest) >= 0) S.settings.rest = raw.settings.rest;
         if (typeof raw.settings.noAnswer === 'boolean') S.settings.noAnswer = raw.settings.noAnswer;
         if (typeof raw.settings.sound === 'boolean') S.settings.sound = raw.settings.sound;
+        if (typeof raw.settings.autoRead === 'boolean') S.settings.autoRead = raw.settings.autoRead;
+        if (typeof raw.settings.quiet === 'boolean') S.settings.quiet = raw.settings.quiet;
       }
       if (typeof raw.praise === 'string' && raw.praise.trim()) S.praise = raw.praise.trim();
+      if (typeof raw.days === 'number' && raw.days > 0) S.daysVisited = raw.days;
       /* 老存档（没有 day 字段）：把现有记录当作今天，避免一进来就全部清空 */
-      if (!S.day) S.day = todayKey();
-      if (rolloverIfNeeded()) saveRecords(); /* 翻篇后立刻落盘，避免同一天反复归档 */
-    } catch (e) { S.records = {}; S.day = todayKey(); }
+      if (!S.day) {
+        S.day = todayKey();
+        S.daysVisited = Math.max(1, S.daysVisited || 0);
+        saveRecords();
+      } else if (rolloverIfNeeded()) {
+        saveRecords(); /* 翻篇后立刻落盘，避免同一天反复归档 */
+      }
+    } catch (e) { S.records = {}; S.day = todayKey(); S.daysVisited = Math.max(1, S.daysVisited || 0); }
   }
   function saveRecords() {
     try {
       localStorage.setItem('qgi-records', JSON.stringify({
         v: STORE_VERSION,
-        r: S.records, c: S.collected, stats: S.stats, history: S.history, day: S.day,
+        r: S.records, c: S.collected, stats: S.stats, history: S.history, day: S.day, days: S.daysVisited,
         customTask: S.customTask, taskIdx: S.step.task,
         body: S.lastBody, name: S.name, tier: S.ageTier,
         settings: S.settings, praise: S.praise
@@ -281,8 +291,15 @@
   }
 
   /* ---------- 导航 ---------- */
+  var NO_GATE = false;   /* ?nogate=1：评审/自动化测试时跳过家长门禁 */
+  var gateUnlocked = false;
+  var gateTimer = null;
+  var gateTarget = 'parent';
   function goto(id) {
     if (!SCREENS.some(function (s) { return s.id === id; })) id = 'welcome';
+    if (id !== 'parent') gateUnlocked = false;
+    if (id === 'parent' && !gateUnlocked && !NO_GATE) { openGate('parent'); return; }
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     stopAll();
     stopNature();
     document.body.setAttribute('data-screen', id);
@@ -310,6 +327,7 @@
     if (id === 'home') renderHome();
     staggerContent();
     updateTabInd();
+    if (S.settings.autoRead) setTimeout(function () { autoSpeak(id); }, 380);
   }
 
   /* 内容 stagger 入场：屏幕切换时每个子块错峰浮现（高级感的关键） */
@@ -1346,6 +1364,17 @@
       sd.classList.toggle('on', S.settings.sound !== false);
       sd.setAttribute('aria-checked', S.settings.sound !== false ? 'true' : 'false');
     }
+    var ar = $('#pAutoRead');
+    if (ar) {
+      ar.classList.toggle('on', S.settings.autoRead === true);
+      ar.setAttribute('aria-checked', S.settings.autoRead === true ? 'true' : 'false');
+    }
+    var pq = $('#pQuiet');
+    if (pq) {
+      pq.classList.toggle('on', S.settings.quiet === true);
+      pq.setAttribute('aria-checked', S.settings.quiet === true ? 'true' : 'false');
+    }
+    renderWeekSummary();
     applyPraise();
     var obs = $('#pObserveText');
     if (obs) {
@@ -1484,14 +1513,46 @@
     saveRecords();
     applyWelcome();
   });
-  /* 每页空白处的小岛场景：沙岛 + 椰子树 + 蹲着的孩子 + 四周的海 */
+  /* 每页空白处的小岛场景：沙岛 + 椰子树 + 蹲着的孩子 + 四周的海
+     小岛会随「累计陪伴天数」慢慢长大：贝壳 → 第二棵椰树 → 小旗 → 小屋。
+     用的是累计天数（只会增加，不会因为断档清零），所以不会变成压力。 */
+  function petStage() {
+    var d = S.daysVisited || 1;
+    if (d >= 14) return 4;
+    if (d >= 7) return 3;
+    if (d >= 4) return 2;
+    if (d >= 2) return 1;
+    return 0;
+  }
   function petSVG(tier) {
     var teen = tier === 'teen';
+    var st = petStage();
     var kid = teen ? '' :
       '<g class="kid">' +
       '<circle cx="45.5" cy="56" r="4.2" fill="#3C5D50"/>' +
       '<path d="M40 67.5c.3-4.6 2.7-7.2 5.5-7.2 2.5 0 4.3 1.7 5.3 4l1 3.2h-11.8z" fill="#3C5D50"/>' +
       '</g>';
+    /* 新增的装饰都避开沙滩上的名字（y 74–88，x 17–99） */
+    var shells = '';
+    if (st >= 1) shells += '<ellipse cx="110" cy="78" rx="3" ry="2" fill="#F4E9D2"/><ellipse cx="116" cy="75" rx="2.6" ry="1.8" fill="#EFD9C4"/>';
+    if (st >= 3) shells += '<ellipse cx="104" cy="73" rx="2.4" ry="1.7" fill="#F4E9D2"/>';
+    var palm2 = st >= 2
+      ? '<g class="pet-palm2">' +
+        '<path d="M30 72c.8-7 .6-15-1-22" stroke="#A9714B" stroke-width="2.6" stroke-linecap="round"/>' +
+        '<path d="M29 50c-5-3-10-3.4-14-.8 4.6 2 9.6 2 14 .8z" fill="#7FA97F"/>' +
+        '<path d="M29 50c5-3 10-3.4 14-.8-4.6 2-9.6 2-14 .8z" fill="#6E9070"/>' +
+        '<path d="M29 50c-2.4-4.6-6-7-10-7.4 2.6 3.6 6 6.2 10 7.4z" fill="#6E9070"/>' +
+        '<circle cx="28" cy="52" r="1.7" fill="#8A5A3B"/></g>'
+      : '';
+    var flag = st >= 3
+      ? '<g class="pet-flag"><path d="M112 72V60" stroke="#A9714B" stroke-width="1.6" stroke-linecap="round"/>' +
+        '<path d="M112 60l6.4 2.4-6.4 2.4z" fill="#E0A585"/></g>'
+      : '';
+    var hut = st >= 4
+      ? '<g class="pet-hut"><path d="M98 72v-8h10v8z" fill="#E8DCBE"/>' +
+        '<path d="M96.5 64.5l6.5-5.5 6.5 5.5z" fill="#C98F6B"/>' +
+        '<rect x="101.5" y="67" width="3" height="5" rx="1" fill="#8A5A3B"/></g>'
+      : '';
     return '<svg viewBox="0 0 140 100" fill="none">' +
       '<defs>' +
       '<filter id="sandRough" x="-20%" y="-20%" width="140%" height="140%">' +
@@ -1503,6 +1564,10 @@
       '<path class="sea" d="M8 84c6-3.6 11-3.6 17 0" stroke="#9EC3CD" stroke-width="2.5" stroke-linecap="round"/>' +
       '<path class="sea" d="M118 84c6-3.6 11-3.6 17 0" stroke="#9EC3CD" stroke-width="2.5" stroke-linecap="round"/>' +
       '<ellipse cx="70" cy="76" rx="50" ry="13" fill="#E8DCBE"/>' +
+      palm2 +
+      hut +
+      flag +
+      shells +
       '<path d="M94 74c1.5-10 1-18-1.5-26" stroke="#A9714B" stroke-width="3.4" stroke-linecap="round"/>' +
       '<path d="M92.5 48C84 43.5 75.5 43 69 47 75.5 50 86 50 92.5 48Z" fill="#6E9070"/>' +
       '<path d="M92.5 48C101 43.5 109.5 43 116 47 110 50 99 50 92.5 48Z" fill="#7FA97F"/>' +
@@ -1820,6 +1885,296 @@
     }
   });
 
+  /* ===================== 产品化 v1.2 =====================
+     难受快速通道 / 安静模式 / 家长门禁 / 数据导入 / 本周小结 / 自动朗读 */
+
+  /* ---------- 安静模式（低刺激）：一键把界面降到最简 ----------
+     孩子情绪上来的时候，需要的是「更少」而不是「更多」：
+     关掉所有动效与装饰、收起次要内容、只留一个更大的主按钮。 */
+  function applyQuiet() {
+    var on = !!S.settings.quiet;
+    document.body.classList.toggle('quiet', on);
+    var bar = $('#quietBar');
+    if (bar) bar.hidden = !on;
+    var chip = $('#quietChip');
+    if (chip) chip.classList.toggle('on', on);
+  }
+  function setQuiet(on, silent) {
+    S.settings.quiet = !!on;
+    saveRecords();
+    applyQuiet();
+    if (!silent) toast(on ? '安静模式：画面变简单了' : '安静模式已关掉了');
+  }
+  var sosBtn = $('#sosBtn');
+  if (sosBtn) {
+    sosBtn.addEventListener('click', function () {
+      setQuiet(true, true);
+      goto('calm');           /* 直接落地练习：不用读 5 张卡、不用做选择 */
+      toast('先把心放慢一点，慢慢来');
+    });
+  }
+  var quietExit = $('#quietExit');
+  if (quietExit) quietExit.addEventListener('click', function () { setQuiet(false); });
+  var quietChip = $('#quietChip');
+  if (quietChip) quietChip.addEventListener('click', function () { setQuiet(!S.settings.quiet); });
+
+  /* ---------- 家长小门门禁：按住 2 秒 ----------
+     不用算术题、不用密码（家长自己也会忘），但孩子随手点不进来。 */
+  function openGate(target) {
+    gateTarget = target || 'parent';
+    var g = $('#parentGate');
+    if (!g) { gateUnlocked = true; goto(gateTarget); return; }
+    g.hidden = false;
+    var hold = $('#gateHold');
+    if (hold) {
+      hold.classList.remove('holding');
+      if (hold.parentElement) hold.parentElement.classList.remove('holding');
+    }
+  }
+  function closeGate() {
+    var g = $('#parentGate');
+    if (g) g.hidden = true;
+    if (gateTimer) { clearTimeout(gateTimer); gateTimer = null; }
+    var hold = $('#gateHold');
+    if (hold) {
+      hold.classList.remove('holding');
+      if (hold.parentElement) hold.parentElement.classList.remove('holding');
+    }
+  }
+  function gatePass() {
+    gateUnlocked = true;
+    closeGate();
+    goto(gateTarget);
+  }
+  var gateHold = $('#gateHold');
+  if (gateHold) {
+    var ring = gateHold.parentElement;
+    var startHold = function (e) {
+      if (e && e.cancelable) e.preventDefault();
+      gateHold.classList.add('holding');
+      if (ring) ring.classList.add('holding');
+      if (gateTimer) clearTimeout(gateTimer);
+      gateTimer = setTimeout(gatePass, 2000);
+    };
+    var cancelHold = function () {
+      gateHold.classList.remove('holding');
+      if (ring) ring.classList.remove('holding');
+      if (gateTimer) { clearTimeout(gateTimer); gateTimer = null; }
+    };
+    gateHold.addEventListener('pointerdown', startHold);
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+      gateHold.addEventListener(ev, cancelHold);
+    });
+    gateHold.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+  var gateCancel = $('#gateCancel');
+  if (gateCancel) gateCancel.addEventListener('click', closeGate);
+
+  /* ---------- 自动朗读：家长打开后，进入孩子端页面自动读出主要文字 ---------- */
+  function textOf(sel) {
+    var el = $(sel);
+    return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : '';
+  }
+  function screenText(id) {
+    switch (id) {
+      case 'welcome':   return textOf('.welcome-h1') + '。' + textOf('.welcome-sub');
+      case 'home':      return textOf('#homeTitle') + '。' + textOf('#homeDesc');
+      case 'body':      return textOf('#scr-body .h1') + '。' + textOf('#scr-body .sub');
+      case 'calm':      return textOf('#calmTitle') + '。' + textOf('#calmDesc');
+      case 'breath':    return textOf('#scr-breath .h1') + '。' + textOf('#scr-breath .sub');
+      case 'move':      return textOf('#moveTitle') + '。' + textOf('#moveDesc');
+      case 'step':      return textOf('#stepTaskTitle') + '。' + textOf('#stepTaskDesc');
+      case 'rest':      return textOf('#restTitle') + '。' + textOf('#restDesc');
+      case 'restclose': return textOf('#scr-restclose .h1') + '。';
+      case 'growth':    return textOf('#scr-growth .h1') + '。' + textOf('#treeTitle');
+      case 'clues':     return textOf('#scr-clues .h1') + '。' + textOf('#scr-clues .sub');
+      default: return '';
+    }
+  }
+  function autoSpeak(id) {
+    if (!S.settings.autoRead || !('speechSynthesis' in window)) return;
+    var t = screenText(id);
+    if (!t) return;
+    try {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(t);
+      u.lang = 'zh-CN'; u.rate = 0.95; u.pitch = 1.05;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  /* ---------- 本周小结：给家长的一段人话，不做图表、不做排名 ---------- */
+  function weekData() {
+    var days = 0, total = 0, todayKeys = [];
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date();
+      d.setDate(d.getDate() - i);
+      var key = todayKey(d);
+      var entry = (i === 0)
+        ? { n: Object.keys(S.records || {}).length, k: Object.keys(S.records || {}) }
+        : (S.history[key] || null);
+      if (entry && entry.n > 0) {
+        days++;
+        total += entry.n;
+        if (i === 0) todayKeys = entry.k || [];
+      }
+    }
+    return { days: days, total: total, todayKeys: todayKeys };
+  }
+  function buildWeekSummary() {
+    var name = (S.name || '').trim();
+    var w = weekData();
+    if (w.days === 0) return '这 7 天小岛还没有记录。哪一天开始都可以，不用着急。';
+    var todayTxt = '';
+    if (w.todayKeys.length) {
+      var names = w.todayKeys.slice(0, 3).map(function (k) { return RECS[k] ? RECS[k].text : ''; }).filter(Boolean);
+      todayTxt = '今天' + (name ? '，' + name : '') + '做到了：' + names.join('、') + (w.todayKeys.length > 3 ? ' 等' : '') + '。';
+    }
+    return '这 7 天里，小岛陪' + (name || '孩子') + '走过 ' + w.days + ' 天，一共记下 ' + w.total + ' 件小事。' +
+      todayTxt + '没有分数，也没有排名——这些只是让你们看见，他一直在回来。';
+  }
+  function renderWeekSummary() {
+    var el = $('#weekSummary');
+    if (el) el.textContent = buildWeekSummary();
+    var dn = $('#daysNote');
+    if (dn) dn.textContent = '小岛已经陪你走过 ' + Math.max(1, S.daysVisited || 1) + ' 天。';
+  }
+  var weekCopy = $('#weekCopy');
+  if (weekCopy) {
+    weekCopy.addEventListener('click', function () {
+      var txt = buildWeekSummary();
+      var ok = function () { toast('小结已复制，可以发给家人'); };
+      var fallback = function () {
+        var ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); ok(); } catch (e) { toast('复制没成功，长按文字手动复制吧'); }
+        ta.remove();
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(ok, fallback);
+      } else { fallback(); }
+    });
+  }
+
+  /* ---------- 数据导入：换手机时把导出的 JSON 拿回来 ---------- */
+  function sanitizeStore(o) {
+    var out = {};
+    if (!o || typeof o !== 'object') return out;
+    if (o.r && typeof o.r === 'object') {
+      out.r = {};
+      Object.keys(RECS).forEach(function (k) { if (o.r[k]) out.r[k] = true; });
+    }
+    if (o.c && typeof o.c === 'object') {
+      out.c = {};
+      ['calm', 'move', 'step', 'rest'].forEach(function (k) { if (o.c[k]) out.c[k] = true; });
+    }
+    if (o.stats && typeof o.stats === 'object') {
+      out.stats = {};
+      ['calm', 'breath', 'move', 'step', 'rest', 'clues'].forEach(function (k) {
+        var v = parseInt(o.stats[k], 10);
+        if (v > 0) out.stats[k] = v;
+      });
+    }
+    if (o.history && typeof o.history === 'object') {
+      out.history = {};
+      Object.keys(o.history).sort().slice(-14).forEach(function (d) {
+        var e = o.history[d];
+        if (e && typeof e === 'object' && typeof e.n === 'number') {
+          out.history[d] = { n: e.n, k: Array.isArray(e.k) ? e.k.filter(function (x) { return !!RECS[x]; }) : [] };
+        }
+      });
+    }
+    if (typeof o.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.day)) out.day = o.day;
+    if (typeof o.days === 'number' && o.days > 0) out.days = Math.floor(o.days);
+    if (typeof o.customTask === 'string') out.customTask = o.customTask.slice(0, 16);
+    if (typeof o.taskIdx === 'number' && o.taskIdx >= -1 && o.taskIdx <= 2) out.taskIdx = o.taskIdx;
+    if (['cloud', 'spring', 'fire', 'battery', 'green'].indexOf(o.body) >= 0) out.body = o.body;
+    if (typeof o.name === 'string') out.name = o.name.slice(0, 8);
+    if (['young', 'mid', 'teen'].indexOf(o.tier) >= 0) out.tier = o.tier;
+    if (typeof o.praise === 'string') out.praise = o.praise.slice(0, 24);
+    if (o.settings && typeof o.settings === 'object') {
+      out.settings = {};
+      if ([0, 1, 2, 3, 4].indexOf(o.settings.suggest) >= 0) out.settings.suggest = o.settings.suggest;
+      if ([3, 5, 10].indexOf(o.settings.rest) >= 0) out.settings.rest = o.settings.rest;
+      if (typeof o.settings.noAnswer === 'boolean') out.settings.noAnswer = o.settings.noAnswer;
+      if (typeof o.settings.sound === 'boolean') out.settings.sound = o.settings.sound;
+      if (typeof o.settings.autoRead === 'boolean') out.settings.autoRead = o.settings.autoRead;
+      if (typeof o.settings.quiet === 'boolean') out.settings.quiet = o.settings.quiet;
+    }
+    return out;
+  }
+  var importBtn = $('#privacyImport');
+  var importFile = $('#privacyFile');
+  if (importBtn && importFile) {
+    importBtn.addEventListener('click', function () { importFile.click(); });
+    importFile.addEventListener('change', function () {
+      var f = importFile.files && importFile.files[0];
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        try {
+          var j = JSON.parse(String(rd.result || ''));
+          var raw = (j && j.data && typeof j.data === 'object') ? j.data['qgi-records'] : null;
+          if (!raw) { toast('这份文件不是小岛导出的数据'); return; }
+          localStorage.setItem('qgi-records', JSON.stringify(sanitizeStore(JSON.parse(raw))));
+          toast('数据已恢复，正在重新打开…');
+          setTimeout(function () { location.reload(); }, 700);
+        } catch (e) {
+          toast('文件读不出来，换一份试试');
+        }
+        importFile.value = '';
+      };
+      rd.readAsText(f);
+    });
+  }
+
+  /* ---------- 家长端：自动朗读 / 安静模式 开关 ---------- */
+  var pAutoRead = $('#pAutoRead');
+  if (pAutoRead) {
+    pAutoRead.addEventListener('click', function () {
+      var on = this.classList.toggle('on');
+      S.settings.autoRead = on;
+      this.setAttribute('aria-checked', on ? 'true' : 'false');
+      saveRecords();
+      toast(on ? '进入页面会自动读出来' : '自动朗读已关掉');
+    });
+  }
+  var pQuiet = $('#pQuiet');
+  if (pQuiet) {
+    pQuiet.addEventListener('click', function () {
+      setQuiet(this.classList.toggle('on'), true);
+      this.setAttribute('aria-checked', S.settings.quiet ? 'true' : 'false');
+      toast(S.settings.quiet ? '孩子端已切到安静模式' : '安静模式已关掉');
+    });
+  }
+
+  /* ---------- 启动闸门：等安全区注入后再显示（见 css 里的 body.booting） ----------
+     安全区（状态栏/手势条）是首帧之后才注入的。先显示会让内容在状态栏底下闪一下。
+     注意：这只解决"闪一下"，不要用它去治合成层的重绘问题——那是模拟器软件 GPU 的假象。 */
+  function insetsReady() {
+    try {
+      return getComputedStyle(document.documentElement)
+        .getPropertyValue('--safe-area-inset-top').trim() !== '';
+    } catch (e) { return true; }
+  }
+  function revealApp() {
+    document.body.classList.remove('booting');
+  }
+  document.body.classList.add('booting');
+  if (inNative) {
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      if (insetsReady() || tries > 8) { clearInterval(iv); revealApp(); }
+    }, 100);
+  } else {
+    revealApp();
+  }
+
   /* ---------- 启动 ---------- */
   /* ---------- 弹性触感系统：按压 Q 弹 + 成功粒子 + 水波纹 ----------
      底线：prefers-reduced-motion 与截图模式（noanim）下全部自动关闭 */
@@ -1827,7 +2182,9 @@
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
   }
   function motionOK() {
-    return !document.body.classList.contains('noanim') && !reducedMotion();
+    return !document.body.classList.contains('noanim') &&
+           !document.body.classList.contains('quiet') &&   /* 安静模式：一切动效停掉 */
+           !reducedMotion();
   }
   function burstAt(el, n) {
     if (!el || !motionOK()) return;
@@ -2028,6 +2385,7 @@
   var params = new URLSearchParams(location.search);
   var NOANIM = params.get('noanim') === '1';
   if (NOANIM) document.body.classList.add('noanim');
+  NO_GATE = params.get('nogate') === '1';
   loadRecords();
   var sug = parseInt(params.get('sug'), 10);
   if (!isNaN(sug) && sug >= 0 && sug <= 4) S.settings.suggest = sug;
@@ -2058,6 +2416,7 @@
   applyParentUI();
   renderGrowth();
   renderMem();
+  applyQuiet();
   spawnFireflies();
   buildIslandPets();
   applyName();
@@ -2080,7 +2439,8 @@
       sec.classList.add('flat-show');
     });
   } else {
-      var defaultScreen = (S.ageTierChosen && S.name) ? 'home' : 'welcome';
+      /* 引导完成（选过年龄）就直达首页：跳过名字的孩子不该每次启动都被再问一遍 */
+      var defaultScreen = S.ageTierChosen ? 'home' : 'welcome';
       goto(params.get('screen') || defaultScreen);
   }
 
