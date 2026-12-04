@@ -152,7 +152,7 @@
           <div class="content">
             <div class="home-head">
               <div>
-                <div style="font-size:12px;color:var(--ink-3);font-weight:600;letter-spacing:.08em;margin-bottom:4px">周三 · 放学后</div>
+                <div id="homeTimeLabel" style="font-size:12px;color:var(--ink-3);font-weight:600;letter-spacing:.08em;margin-bottom:4px">周三 · 放学后</div>
                 <h1 class="h1" id="homeName">我的今日岛</h1>
               </div>
             </div>
@@ -187,7 +187,7 @@
                 <span class="tile-ic ti-gold"><svg class="ic"><use href="#i-lighthouse"/></svg></span>做小步
               </button>
               <button class="tile" data-goto="rest">
-                <span class="tile-ic ti-sage"><svg class="ic"><use href="#i-waves"/></svg></span>休息 5 分
+                <span class="tile-ic ti-sage"><svg class="ic"><use href="#i-waves"/></svg></span><span id="homeRestTileText">休息 5 分</span>
               </button>
             </div>
 
@@ -472,6 +472,10 @@
             <div class="card">
               <div class="eyebrow" style="margin-bottom:10px">小步图书馆 · 下次也可以从这里开始</div>
               <div class="lib-strip" id="libStrip"></div>
+              <div class="custom-task-row">
+                <input class="custom-task-input" id="customTaskInput" maxlength="16" placeholder="或者写下你自己的第一小步…" aria-label="写下你自己的第一小步">
+                <button class="btn btn-ghost custom-task-btn" id="customTaskBtn">换这个</button>
+              </div>
             </div>
 
             <div class="distract-card" id="distractCard" hidden>
@@ -614,37 +618,45 @@
             </div>
 
             <div class="card tree-card">
-              <svg class="tree-art" viewBox="0 0 200 150" aria-label="成长树年轮插画">
-                <circle cx="100" cy="84" r="56" fill="#EDF2E7"/>
-                <circle cx="100" cy="84" r="56" stroke="#C7D8C4" fill="none" stroke-width="1.6"/>
-                <circle cx="100" cy="84" r="42" stroke="#B9CDB5" fill="none" stroke-width="1.6"/>
-                <circle cx="100" cy="84" r="29" stroke="#A9BFA4" fill="none" stroke-width="1.6"/>
-                <circle cx="100" cy="84" r="17" fill="#DCE7D6" stroke="#9CBA95" stroke-width="1.6"/>
-                <circle cx="100" cy="84" r="7" fill="#7FA988"/>
-                <path d="M100 28v-8" stroke="#7FA988" stroke-width="2.4" stroke-linecap="round"/>
-                <path d="M100 22c0-5-3.5-8-9-8 0 5 3.5 8 9 8z" fill="#9CC09B"/>
-                <path d="M100 20c0-4 2.8-6.6 7.5-6.6 0 4-2.8 6.6-7.5 6.6z" fill="#B9D3B4"/>
+              <svg class="tree-art" id="treeArt" viewBox="0 0 200 150" aria-label="成长树年轮插画">
+                <circle class="tree-ring" data-ring="5" cx="100" cy="84" r="56" fill="#EDF2E7"/>
+                <circle class="tree-ring" data-ring="5" cx="100" cy="84" r="56" stroke="#C7D8C4" fill="none" stroke-width="1.6"/>
+                <circle class="tree-ring" data-ring="4" cx="100" cy="84" r="42" stroke="#B9CDB5" fill="none" stroke-width="1.6"/>
+                <circle class="tree-ring" data-ring="3" cx="100" cy="84" r="29" stroke="#A9BFA4" fill="none" stroke-width="1.6"/>
+                <circle class="tree-ring" data-ring="2" cx="100" cy="84" r="17" fill="#DCE7D6" stroke="#9CBA95" stroke-width="1.6"/>
+                <circle class="tree-ring" data-ring="1" cx="100" cy="84" r="7" fill="#7FA988"/>
+                <g class="tree-sprout" id="treeSprout">
+                  <path d="M100 28v-8" stroke="#7FA988" stroke-width="2.4" stroke-linecap="round"/>
+                  <path d="M100 22c0-5-3.5-8-9-8 0 5 3.5 8 9 8z" fill="#9CC09B"/>
+                  <path d="M100 20c0-4 2.8-6.6 7.5-6.6 0 4-2.8 6.6-7.5 6.6z" fill="#B9D3B4"/>
+                </g>
                 <path d="M46 142h108" stroke="#D8CFB8" stroke-width="2" stroke-linecap="round"/>
               </svg>
-              <h2 class="h2">树记住了这些努力</h2>
-              <p class="body-sm" style="margin-top:4px">开始了、停了一下、说出来、试一试、又回来了。</p>
+              <h2 class="h2" id="treeTitle">树记住了这些努力</h2>
+              <p class="body-sm" id="treeDesc" style="margin-top:4px">开始了、停了一下、说出来、试一试、又回来了。</p>
+            </div>
+
+            <div class="sec-label">最近几天 <span>不数连续，只看见自己来过</span></div>
+            <div class="card day-card">
+              <div class="day-strip" id="dayStrip"></div>
+              <p class="tiny-note" id="weekNote" style="text-align:left;margin-top:10px"></p>
             </div>
 
             <div class="sec-label">陪伴收藏 · 小岛记得的温柔 <span>只收「我做到了」</span></div>
-            <div class="collect-strip">
-              <div class="ccard">
+            <div class="collect-strip" id="collectStrip">
+              <div class="ccard" data-col="calm">
                 <span class="cic" style="background:var(--mist-pale);color:var(--mist-deep)"><svg class="ic"><use href="#i-cloud"/></svg></span>
                 <b>云慢慢散开</b><span>找到了 5 个看见的</span>
               </div>
-              <div class="ccard">
+              <div class="ccard" data-col="move">
                 <span class="cic" style="background:var(--orange-pale);color:var(--orange-deep)"><svg class="ic"><use href="#i-feet"/></svg></span>
                 <b>身体放电了</b><span>30 秒动一动</span>
               </div>
-              <div class="ccard">
+              <div class="ccard" data-col="step">
                 <span class="cic" style="background:var(--gold-pale);color:var(--gold-deep)"><svg class="ic"><use href="#i-book"/></svg></span>
                 <b>打开本子</b><span>迈出第一小步</span>
               </div>
-              <div class="ccard">
+              <div class="ccard" data-col="rest">
                 <span class="cic" style="background:rgba(39,96,97,.14);color:var(--teal)"><svg class="ic"><use href="#i-waves"/></svg></span>
                 <b>休息后回来</b><span>海浪靠岸了</span>
               </div>
@@ -822,6 +834,13 @@
               </div>
               <div class="set-row">
                 <div>
+                  <div class="set-name">声音与轻提示音</div>
+                  <div class="set-desc">海浪、雨声，以及完成时的小提示音</div>
+                </div>
+                <button class="switch on" id="pSound" role="switch" aria-checked="true" aria-label="声音与轻提示音"></button>
+              </div>
+              <div class="set-row">
+                <div>
                   <div class="set-name">找线索不给最终答案</div>
                   <div class="set-desc">只提供画图、类似小题和下一小步</div>
                 </div>
@@ -846,7 +865,7 @@
 
             <div class="card observe-card">
               <b>简短观察摘要</b>
-              <p>这周小岛记下：安静练习 3 次，休息后回来很稳。没有分数，也不排名。</p>
+              <p id="pObserveText">这周小岛记下：安静练习 3 次，休息后回来很稳。没有分数，也不排名。</p>
             </div>
 
             <p class="tiny-note">家长端保持轻量：不做监控大屏，不做医疗化数据分析</p>
@@ -882,7 +901,7 @@
 
             <div class="card">
               <div class="eyebrow" style="margin-bottom:6px">关于</div>
-              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">1.0.1</span></p>
+              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">1.1.0</span></p>
               <p class="tiny-note" style="text-align:left;margin-top:10px">不比较 · 不催促 · 不打分 · 纯本地运行</p>
             </div>
 

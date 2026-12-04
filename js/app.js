@@ -28,15 +28,20 @@
   ];
 
   var RING_C = 163.36;
-  var ACCEL = 6; /* 演示加速倍率 */
+  var ACCEL = new URLSearchParams(location.search).get('fast') === '1' ? 6 : 1; /* 正式版 1:1 真实时间；?fast=1 用于快速演示 */
 
   var S = {
     records: {},
+    collected: {},
+    history: {},
+    day: '',
+    stats: { calm: 0, breath: 0, move: 0, step: 0, rest: 0, clues: 0 },
+    customTask: '',
     name: '',
     ageTier: 'mid',
     ageTierChosen: false,
     /* 家长设置：全部会持久化，刷新/重开不丢 */
-    settings: { suggest: 0, rest: 5, noAnswer: true },
+    settings: { suggest: 0, rest: 5, noAnswer: true, sound: true },
     praise: '',
     sessionDone: 0,
     bodyPick: null,
@@ -50,6 +55,33 @@
     homeAction: null,
     moveActionIdx: 0
   };
+
+  /* ---------- 存档版本 + 每日翻篇 ----------
+     成长记录是"今天"的事：跨天打开时把昨天的归档进 history，今天从零开始。
+     不清零的话，孩子用完第一天，所有勾和收藏就永远亮着，第二天毫无变化。 */
+  var STORE_VERSION = 2;
+  function todayKey(d) {
+    d = d || new Date();
+    var m = d.getMonth() + 1, dd = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dd < 10 ? '0' : '') + dd;
+  }
+  function pruneHistory() {
+    var keys = Object.keys(S.history).sort();
+    while (keys.length > 14) { delete S.history[keys.shift()]; }
+  }
+  function rolloverIfNeeded() {
+    var today = todayKey();
+    if (S.day === today) return false;
+    if (S.day) {
+      var n = Object.keys(S.records || {}).length;
+      if (n > 0) S.history[S.day] = { n: n };
+      pruneHistory();
+    }
+    S.records = {};
+    S.sessionDone = 0;
+    S.day = today;
+    return true;
+  }
 
   var timers = {};
   var fxEls = []; // 临时特效元素（流星 / 飘叶），导航时统一清理
@@ -77,6 +109,16 @@
     try {
       var raw = JSON.parse(localStorage.getItem('qgi-records') || '{}') || {};
       S.records = raw.r || {};
+      S.collected = raw.c || {};
+      S.history = (raw.history && typeof raw.history === 'object') ? raw.history : {};
+      S.day = typeof raw.day === 'string' ? raw.day : '';
+      if (raw.stats && typeof raw.stats === 'object') {
+        ['calm', 'breath', 'move', 'step', 'rest', 'clues'].forEach(function (k) {
+          if (typeof raw.stats[k] === 'number' && raw.stats[k] > 0) S.stats[k] = raw.stats[k];
+        });
+      }
+      if (typeof raw.customTask === 'string') S.customTask = raw.customTask.trim().slice(0, 16);
+      if (typeof raw.taskIdx === 'number' && raw.taskIdx >= -1 && raw.taskIdx <= 2) S.step.task = raw.taskIdx;
       if (raw.body) S.lastBody = raw.body;
       if (raw.name) S.name = raw.name;
       if (raw.tier && ['young', 'mid', 'teen'].indexOf(raw.tier) >= 0) { S.ageTier = raw.tier; S.ageTierChosen = true; }
@@ -85,21 +127,36 @@
         if ([0, 1, 2, 3, 4].indexOf(raw.settings.suggest) >= 0) S.settings.suggest = raw.settings.suggest;
         if ([3, 5, 10].indexOf(raw.settings.rest) >= 0) S.settings.rest = raw.settings.rest;
         if (typeof raw.settings.noAnswer === 'boolean') S.settings.noAnswer = raw.settings.noAnswer;
+        if (typeof raw.settings.sound === 'boolean') S.settings.sound = raw.settings.sound;
       }
       if (typeof raw.praise === 'string' && raw.praise.trim()) S.praise = raw.praise.trim();
-    } catch (e) { S.records = {}; }
+      /* 老存档（没有 day 字段）：把现有记录当作今天，避免一进来就全部清空 */
+      if (!S.day) S.day = todayKey();
+      if (rolloverIfNeeded()) saveRecords(); /* 翻篇后立刻落盘，避免同一天反复归档 */
+    } catch (e) { S.records = {}; S.day = todayKey(); }
   }
   function saveRecords() {
     try {
       localStorage.setItem('qgi-records', JSON.stringify({
-        r: S.records, body: S.lastBody, name: S.name, tier: S.ageTier,
+        v: STORE_VERSION,
+        r: S.records, c: S.collected, stats: S.stats, history: S.history, day: S.day,
+        customTask: S.customTask, taskIdx: S.step.task,
+        body: S.lastBody, name: S.name, tier: S.ageTier,
         settings: S.settings, praise: S.praise
       }));
     } catch (e) {}
   }
+  function bumpStat(kind, colKey) {
+    if (S.stats[kind] != null) S.stats[kind]++;
+    if (colKey) S.collected[colKey] = true;
+    saveRecords();
+    renderGrowth();
+    applyParentUI();
+  }
   var MUTE = false;
   function record(key, silent) {
     if (!RECS[key]) return;
+    rolloverIfNeeded();
     var isNew = !S.records[key];
     S.records[key] = true;
     saveRecords();
@@ -113,6 +170,7 @@
   }
   function toggleRecord(key) {
     if (!RECS[key]) return;
+    rolloverIfNeeded();
     if (S.records[key]) { delete S.records[key]; toast('先放回小口袋里'); }
     else { S.records[key] = true; toast('小岛记下了：' + RECS[key].text); }
     saveRecords();
@@ -121,18 +179,87 @@
   }
 
   function renderGrowth() {
+    var doneCount = 0;
     $$('#scr-growth .check-row').forEach(function (row) {
       var on = !!S.records[row.getAttribute('data-rec')];
       row.classList.toggle('done', on);
+      if (on) doneCount++;
     });
+    /* 收藏卡：真正根据孩子是否完成过点亮，不再死板 */
+    var colCount = 0;
+    $$('#collectStrip .ccard[data-col]').forEach(function (card) {
+      var k = card.getAttribute('data-col');
+      var on = !!S.collected[k] ||
+               (k === 'calm' && (S.stats.calm > 0 || S.stats.breath > 0)) ||
+               (k === 'move' && S.stats.move > 0) ||
+               (k === 'step' && (S.stats.step > 0 || !!S.records.started)) ||
+               (k === 'rest' && (S.stats.rest > 0 || !!S.records.returned));
+      card.classList.toggle('on', on);
+      if (on) colCount++;
+    });
+    /* 成长树年轮：按已点亮的过程行为数量从内向外浮现，嫩芽随进度长大 */
+    var activeRings = Math.min(5, Math.max(1, doneCount + (colCount > 0 ? 1 : 0)));
+    $$('#treeArt .tree-ring').forEach(function (ring) {
+      var rIdx = parseInt(ring.getAttribute('data-ring'), 10);
+      ring.classList.toggle('on', rIdx <= activeRings);
+    });
+    var sprout = $('#treeSprout');
+    if (sprout) {
+      sprout.setAttribute('data-stage', String(Math.min(4, doneCount)));
+    }
+    var tt = $('#treeTitle');
+    if (tt) {
+      tt.textContent = doneCount === 0
+        ? '小树正在等你来'
+        : '树记住了这 ' + doneCount + ' 份努力';
+    }
+    renderDayStrip();
     applyPraise(); /* 家长写的鼓励语，始终显示在「今天的鼓励」卡上 */
+  }
+
+  /* 最近 7 天：只标"哪天有小岛陪着做过事"，不数连续、不打分 */
+  function renderDayStrip() {
+    var host = $('#dayStrip');
+    if (!host) return;
+    var names = ['日', '一', '二', '三', '四', '五', '六'];
+    var html = '';
+    var weekTotal = 0;
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date();
+      d.setDate(d.getDate() - i);
+      var key = todayKey(d);
+      var n = (i === 0)
+        ? Object.keys(S.records || {}).length
+        : ((S.history[key] && S.history[key].n) || 0);
+      if (n > 0) weekTotal += n;
+      html += '<div class="day-cell' + (n > 0 ? ' on' : '') + (i === 0 ? ' today' : '') + '">' +
+        '<span class="day-dot"></span>' +
+        '<span class="day-name">' + (i === 0 ? '今天' : '周' + names[d.getDay()]) + '</span></div>';
+    }
+    host.innerHTML = html;
+    var week = $('#weekNote');
+    if (week) {
+      week.textContent = weekTotal > 0
+        ? '这 7 天，小岛陪你做了 ' + weekTotal + ' 件小事。'
+        : '这 7 天还没有记录。哪一天开始都可以。';
+    }
   }
 
   function renderMem() {
     var list = $('#memList');
     if (!list) return;
     var keys = REC_ORDER.filter(function (k) { return S.records[k]; }).slice(-2).reverse();
-    if (!keys.length) return;
+    if (!keys.length) {
+      var curT = getCurTaskObj();
+      list.innerHTML =
+        '<div class="mem-row">' +
+          '<span class="mem-dot" style="background:var(--sage-pale);color:var(--green)"><svg class="ic"><use href="#i-leaf"/></svg></span>' +
+          '<span class="body-sm" style="font-weight:600">今天还没有记录，从一件小事开始就好</span></div>' +
+        '<div class="mem-row">' +
+          '<span class="mem-dot" style="background:var(--gold-pale);color:var(--gold-deep)"><svg class="ic"><use href="#i-sun"/></svg></span>' +
+          '<span class="body-sm" style="font-weight:600">第一小步：' + curT.t + '</span></div>';
+      return;
+    }
     var html = keys.map(function (k) {
       var r = RECS[k];
       return '<div class="mem-row">' +
@@ -270,7 +397,21 @@
     if (h >= 15 && h < 18) return { id: 'observe', why: '按现在的时间安排' };      /* 放学后 */
     return { id: 'move', why: '按现在的时间安排' };
   }
+  function currentDayLabel() {
+    var days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    var d = new Date();
+    var h = S.qaHour != null ? S.qaHour : d.getHours();
+    var slot = h >= 5 && h < 11 ? '清晨'
+             : h >= 11 && h < 14 ? '午间'
+             : h >= 14 && h < 18 ? '放学后'
+             : h >= 18 && h < 21 ? '傍晚' : '夜晚';
+    return days[d.getDay()] + ' · ' + slot;
+  }
   function renderHome() {
+    var tl = $('#homeTimeLabel');
+    if (tl) tl.textContent = currentDayLabel();
+    var rt = $('#homeRestTileText');
+    if (rt) rt.textContent = '休息 ' + S.settings.rest + ' 分';
     var d = decideSuggestion();
     var m = SUGGESTIONS[d.id];
     S.curSug = d.id;
@@ -281,7 +422,9 @@
       ? '可以休息 ' + S.settings.rest + ' 分钟'   /* 分钟数跟着家长设置走，别和设置打架 */
       : m.title;
     $('#homeDesc').textContent = m.desc;
-    $('#homeTime').textContent = m.time;
+    $('#homeTime').textContent = d.id === 'waves'
+      ? '约 ' + S.settings.rest + ' 分钟'
+      : m.time;
     $('#homeBtn').textContent = m.btn;
     $('#restLink').hidden = (d.id === 'idle');
     if (d.id !== 'idle') $('#breatheCard').hidden = true;
@@ -295,6 +438,12 @@
           '<span>现在 · <b>' + m.label + '</b></span>' +
           '<span class="next">接下来 · 休息 ' + S.settings.rest + ' 分</span>';
       }
+    }
+    /* 休息收尾页的提示也同步当前选中的小步任务 */
+    var closeSub = document.querySelector('#scr-restclose .card .center .body-sm');
+    if (closeSub) {
+      var curT = getCurTaskObj();
+      closeSub.textContent = '然后喝一口水，伸一下手，回到「' + curT.short + '」。';
     }
   }
   $('#homeBtn').addEventListener('click', function () {
@@ -343,29 +492,54 @@
     hint.hidden = false;
   });
 
-  /* ---------- 小步图书馆 ---------- */
+  /* ---------- 小步图书馆 + 自定义小步 ---------- */
   var TASKS = [
-    { t: '把数学本打开到今天那页', d: '打开就可以停一下。中断不是失败，小岛会帮你回到这一页。', short: '打开本子',   hint: '3 个小小动作',                 chips: ['拿出来', '翻到页', '做一题'] },
-    { t: '写下第一行',             d: '只写一行就好。写完就可以停下来。',                                     short: '写下第一行', hint: '一行就好，写完就停',           chips: ['翻开本子', '拿起笔', '写一行'] },
-    { t: '整理桌面一个角落',       d: '只整理一个角落，不用全部收拾。',                                       short: '整理一角',   hint: '只整理一小块',                 chips: ['清出一块', '东西归位', '擦一擦'] }
+    { t: '把数学本打开到今天那页', d: '打开就可以停一下。中断不是失败，小岛会帮你回到这一页。', short: '打开本子',   hint: '3 个小小动作',       chips: ['拿出来', '翻到页', '做一题'] },
+    { t: '写下第一行',             d: '只写一行就好。写完就可以停下来。',                                     short: '写下第一行', hint: '一行就好，写完就停', chips: ['翻开本子', '拿起笔', '写一行'] },
+    { t: '整理桌面一个角落',       d: '只整理一个角落，不用全部收拾。',                                       short: '整理一角',   hint: '只整理一小块',       chips: ['清出一块', '东西归位', '擦一擦'] }
   ];
+  function getCurTaskObj() {
+    if (S.step.task === -1 && S.customTask) {
+      return {
+        t: S.customTask,
+        d: '只做这一小步就好。打开或开始就可以停一下，中断不是失败。',
+        short: S.customTask,
+        hint: '我自己定的小步',
+        chips: ['准备好', '开始做', '做一点']
+      };
+    }
+    return TASKS[S.step.task] || TASKS[0];
+  }
   function buildLib() {
-    $('#libStrip').innerHTML = TASKS.map(function (t, i) {
+    var html = TASKS.map(function (t, i) {
       return '<button class="lcard' + (i === S.step.task ? ' sel' : '') + '" data-task="' + i + '">' +
         (i === 0 ? '<span class="ltag">今天的小步</span>' : '') +
         '<b>' + t.t + '</b><span>' + t.hint + '</span></button>';
     }).join('');
+    if (S.customTask) {
+      html = '<button class="lcard' + (S.step.task === -1 ? ' sel' : '') + '" data-task="-1">' +
+        '<span class="ltag">我自己定的</span>' +
+        '<b>' + S.customTask + '</b><span>只做这一小步就好</span></button>' + html;
+    }
+    $('#libStrip').innerHTML = html;
+    var inp = $('#customTaskInput');
+    if (inp && document.activeElement !== inp) inp.value = S.customTask || '';
   }
   function applyStepTask(fromUser) {
-    var t = TASKS[S.step.task] || TASKS[0];
+    var t = getCurTaskObj();
     $('#stepTaskTitle').textContent = t.t;
     $('#stepTaskDesc').textContent = t.d;
     $('#stepChips').innerHTML = t.chips.map(function (c) {
       return '<button class="schip"><span class="sdot"></span>' + c + '</button>';
     }).join('');
-    $$('#libStrip .lcard').forEach(function (c, i) {
-      c.classList.toggle('sel', i === S.step.task);
+    $$('#libStrip .lcard').forEach(function (c) {
+      c.classList.toggle('sel', parseInt(c.getAttribute('data-task'), 10) === S.step.task);
     });
+    if (!S.step.running && !S.step.done) {
+      var btn = $('#stepBtn');
+      if (btn) btn.textContent = S.step.task === -1 && S.customTask ? '我先开始：' + S.customTask : '我先' + t.short;
+    }
+    renderMem();
     if (fromUser) toast('换好了：' + t.short);
   }
   $('#libStrip').addEventListener('click', function (e) {
@@ -374,16 +548,33 @@
     var i = parseInt(card.getAttribute('data-task'), 10);
     if (i === S.step.task) return;
     S.step.task = i;
+    saveRecords();
     applyStepTask(true);
   });
+  var customTaskBtn = $('#customTaskBtn');
+  if (customTaskBtn) {
+    customTaskBtn.addEventListener('click', function () {
+      var inp = $('#customTaskInput');
+      var v = (inp ? inp.value : '').trim().slice(0, 16);
+      if (!v) { toast('先写下你想做的一小步吧'); return; }
+      S.customTask = v;
+      S.step.task = -1;
+      saveRecords();
+      buildLib();
+      applyStepTask(true);
+      burstAt(customTaskBtn, 8);
+    });
+  }
 
   /* ---------- 点读（只由孩子主动触发，语速温和） ---------- */
   function bindSpeak(btnId, getText) {
     var btn = $(btnId);
     if (!btn) return;
-    // 检查语音合成支持，不支持则隐藏按钮
+    // 不支持语音合成时不静默隐藏：明确告诉孩子可以请大人念
     if (!('speechSynthesis' in window)) {
-      btn.style.display = 'none';
+      btn.addEventListener('click', function () {
+        toast('这台设备不支持朗读，可以请身边的大人念给你听');
+      });
       return;
     }
     btn.addEventListener('click', function () {
@@ -431,6 +622,7 @@
     var pick = S.bodyPick || 'cloud';
     var m = BODY_MAP[pick];
     S.lastBody = pick;           /* 记住身体状态：首页建议会跟着它走 */
+    record('said', true);        /* 孩子表达了现在的身体感受 → 点亮「我说出来了」 */
     saveRecords();
     goto(m.goto);
   });
@@ -486,6 +678,7 @@
     $('#breathDone').hidden = false;
     $('#breathBtn').textContent = '回到小岛';
     magicDone($('#breathBtn'), doneWord('breath'));
+    bumpStat('breath', 'calm');
     record('paused');
   }
   $('#breathBtn').addEventListener('click', function () {
@@ -536,6 +729,7 @@
     var stones = $$('#calmStones .stone');
     stones[S.calm.i].classList.add('on');
     burstAt(stones[S.calm.i], 4);
+    softTone([392, 440, 493.88, 523.25, 587.33][S.calm.i] || 523.25, 0.25, 0.024);
     S.calm.i++;
     if (S.calm.i >= 5) {
       S.calm.done = true;
@@ -549,6 +743,7 @@
       var btn = $('#calmBtn');
       btn.textContent = '回到小岛';
       magicDone(btn, doneWord('calm'));
+      bumpStat('calm', 'calm');
       record('paused');
       return;
     }
@@ -608,6 +803,7 @@
     var btn = $('#moveBtn');
     btn.textContent = '回到小岛';
     magicDone(btn, doneWord('move'));
+    bumpStat('move', 'move');
     record('paused');
   }
   $('#moveBtn').addEventListener('click', function () {
@@ -624,7 +820,7 @@
 
   /* ---------- 小步启动 ---------- */
   function resetStep() {
-    S.step = { running: false, sec: 0, done: false, task: S.step.task || 0 };
+    S.step = { running: false, sec: 0, done: false, task: typeof S.step.task === 'number' ? S.step.task : 0 };
     stop('step');
     $('#stepPlay').hidden = false;
     $('#stepDone').hidden = true;
@@ -633,8 +829,6 @@
     $('#stepRing').style.strokeDashoffset = RING_C;
     $('#stepSec').textContent = '慢慢来';
     applyStepTask(false);
-    var btn = $('#stepBtn');
-    btn.textContent = '我先打开本子';
     $('#stepHome').hidden = true;
   }
   /* 小步 chips 用事件委托：任务切换后重建的 chips 依然可用 */
@@ -663,7 +857,8 @@
     var btn = $('#stepBtn');
     btn.textContent = '回到小岛';
     $('#stepHome').hidden = true;
-    $('#stepDoneLine').textContent = TASKS[S.step.task].short + '，就是今天的第一小步。';
+    var curT = getCurTaskObj();
+    $('#stepDoneLine').textContent = curT.short + '，就是今天的第一小步。';
     var art = document.querySelector('#stepCard .lh-art');
     if (art) {
       art.classList.remove('sweep');
@@ -672,6 +867,7 @@
       setTimeout(function () { art.classList.remove('sweep'); }, 2600);
     }
     magicDone(btn, doneWord('step'));
+    bumpStat('step', 'step');
     record('started');
   }
   $('#stepBtn').addEventListener('click', function () {
@@ -696,14 +892,16 @@
     $('#stepRing').style.strokeDashoffset = RING_C;
     $('#stepSec').textContent = '慢慢来';
     $('#distractCard').hidden = true;
-    $('#stepBtn').textContent = '我先打开本子';
+    $('#stepDistract').hidden = false;
+    var curT = getCurTaskObj();
+    $('#stepBtn').textContent = S.step.task === -1 && S.customTask ? '我先开始：' + S.customTask : '我先' + curT.short;
     toast('好，回到第一小步');
   });
 
-  /* ---------- 本地声音引擎 v2：分层实时合成 ----------
+  /* ---------- 本地声音引擎 v2：分层实时合成 + 首次手势自动解锁 ----------
      海浪=棕噪音+双重浪涌；雨=白噪双层；森林=沙沙+阵风+随机鸟鸣；
      无音频文件、零网络；音量限幅，淡入淡出，随休息进度渐弱 */
-  var audio = { ctx: null, nodes: null, bufs: {}, birdTimer: null };
+  var audio = { ctx: null, nodes: null, bufs: {}, birdTimer: null, unlocked: false };
   function audioCtx() {
     if (!audio.ctx) {
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -711,6 +909,42 @@
       try { audio.ctx = new AC(); } catch (e) { return null; }
     }
     return audio.ctx;
+  }
+  function unlockAudio() {
+    if (audio.unlocked) return;
+    var ctx = audioCtx();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended') ctx.resume();
+      var b = ctx.createBuffer(1, 1, 22050);
+      var s = ctx.createBufferSource();
+      s.buffer = b;
+      s.connect(ctx.destination);
+      s.start(0);
+      audio.unlocked = true;
+    } catch (e) {}
+  }
+  document.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+  /* 轻柔木鱼/水滴反馈音：只用于小石头点亮、呼吸节拍切换、完成时刻（克制，不吵） */
+  function softTone(freq, dur, vol) {
+    if (MUTE || S.settings.sound === false || !motionOK()) return;
+    var ctx = audioCtx();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended') ctx.resume();
+      var t0 = ctx.currentTime;
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq || 528, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.028, t0 + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + (dur || 0.22));
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(t0);
+      o.stop(t0 + (dur || 0.24));
+    } catch (e) {}
   }
   function noiseBuffer(ctx, kind) {
     var key = kind || 'white';
@@ -762,6 +996,7 @@
     }, 1000);
   }
   function playNature(kind) {
+    if (S.settings.sound === false) { stopNature(); return; } /* 家长关掉了声音：只留画面 */
     var ctx = audioCtx();
     if (!ctx) { console.log('[audio] WebAudio 不可用，保持静音画面'); return; }
     if (ctx.state === 'suspended') { ctx.resume(); }
@@ -945,6 +1180,7 @@
   });
   $('#closeBtn').addEventListener('click', function () {
     magicDone(this, doneWord('close'));
+    bumpStat('rest', 'rest');
     record('returned');
     toast('小岛帮你收好尾了');
     goto('home');
@@ -968,9 +1204,10 @@
       row.classList.add('done');
       row.classList.remove('active');
       burstAt(row, 10);
+      softTone(523.25, 0.2, 0.022);
       var next = parseInt(row.getAttribute('data-step'), 10) + 1;
       if (next <= 4) { setClueActive(next); toast('这一步做好了'); }
-      else { record('checked'); }
+      else { bumpStat('clues', null); record('checked'); }
     });
   });
   var HINTS = {
@@ -1104,7 +1341,27 @@
       na.classList.toggle('on', S.settings.noAnswer !== false);
       na.setAttribute('aria-checked', S.settings.noAnswer !== false ? 'true' : 'false');
     }
+    var sd = $('#pSound');
+    if (sd) {
+      sd.classList.toggle('on', S.settings.sound !== false);
+      sd.setAttribute('aria-checked', S.settings.sound !== false ? 'true' : 'false');
+    }
     applyPraise();
+    var obs = $('#pObserveText');
+    if (obs) {
+      var calmN = (S.stats.calm || 0) + (S.stats.breath || 0);
+      var moveN = S.stats.move || 0;
+      var stepN = S.stats.step || 0;
+      var restN = S.stats.rest || 0;
+      var parts = [];
+      if (calmN > 0) parts.push('安顿与呼吸 ' + calmN + ' 次');
+      if (moveN > 0) parts.push('身体放电 ' + moveN + ' 次');
+      if (stepN > 0) parts.push('迈出第一小步 ' + stepN + ' 次');
+      if (restN > 0) parts.push('休息后回来 ' + restN + ' 次');
+      obs.textContent = parts.length
+        ? '小岛记下：' + parts.join('，') + '。没有分数，也不排名。'
+        : '小岛还在等待孩子的第一份记录。无论从安静、放电还是迈一小步开始，都没有分数、不排名。';
+    }
     var ac = $('#autonomyCard');
     if (ac) ac.hidden = S.ageTier !== 'teen';
   }
@@ -1133,6 +1390,17 @@
     saveRecords();
     toast(on ? '找线索只给提示，不给最终答案' : '找线索会给出更多分析');
   });
+  var pSound = $('#pSound');
+  if (pSound) {
+    pSound.addEventListener('click', function () {
+      var on = this.classList.toggle('on');
+      S.settings.sound = on;
+      this.setAttribute('aria-checked', on ? 'true' : 'false');
+      saveRecords();
+      if (!on) stopNature();
+      toast(on ? '声音已打开' : '已静音，画面照常陪伴');
+    });
+  }
   $('#pPraise').addEventListener('input', function () {
     S.praise = this.value.trim();
     applyPraise();
@@ -1181,6 +1449,23 @@
     });
   });
   var MASCOT_SAY = ['小岛在呢', '慢慢来', '我陪着你', '今天也慢慢来'];
+  function getMascotWord() {
+    var screen = document.body.getAttribute('data-screen') || 'home';
+    var n = (S.name || '').trim();
+    var prefix = n ? (n + '，') : '';
+    if (screen === 'calm') return prefix + '找到一个就算赢';
+    if (screen === 'breath') return prefix + '吸一口，慢慢呼';
+    if (screen === 'move') return prefix + '甩一甩，身体就轻松啦';
+    if (screen === 'step') return prefix + '只打开第一页就好';
+    if (screen === 'rest') return prefix + '听海浪，什么都不用想';
+    if (screen === 'growth') return prefix + '每一份努力小树都记着';
+    if (screen === 'clues') return prefix + '不急，先圈出数字';
+    if (S.lastBody === 'cloud') return prefix + '先把云慢慢吹开';
+    if (S.lastBody === 'fire') return prefix + '跟贝壳吸吸呼呼';
+    if (S.lastBody === 'spring') return prefix + '先去放放电吧';
+    if (S.lastBody === 'battery') return prefix + '没电了就歇一会儿';
+    return prefix + MASCOT_SAY[Math.floor(Math.random() * MASCOT_SAY.length)];
+  }
   function applyWelcome() {
     applyName();
     var age = $('#ageCard');
@@ -1256,8 +1541,9 @@
         pet.classList.remove('boing');
         void pet.offsetWidth;
         pet.classList.add('boing');
+        softTone(587.33, 0.18, 0.02);
         floatHeart(pet);
-        toast(MASCOT_SAY[Math.floor(Math.random() * MASCOT_SAY.length)]);
+        toast(getMascotWord());
       });
     });
     applyName();
@@ -1486,6 +1772,21 @@
      由 Capacitor 的本地服务器直接提供，SW 只会多余地拦截请求 */
   var inNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
   if (inNative) document.body.classList.add('native'); /* 原生壳：全屏布局，不出原型导航栏/手机边框/假状态栏 */
+  /* 原生安卓硬件返回键支持：子页面按返回键回到小岛首页，首页才退出应用 */
+  if (inNative && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+    try {
+      window.Capacitor.Plugins.App.addListener('backButton', function () {
+        var cur = document.body.getAttribute('data-screen') || 'welcome';
+        if (cur !== 'home' && cur !== 'welcome') {
+          goto(cur === 'privacy' ? 'parent' : (cur === 'restclose' ? 'rest' : 'home'));
+        } else if (cur === 'welcome' && S.ageTierChosen && S.name) {
+          goto('home');
+        } else {
+          window.Capacitor.Plugins.App.exitApp();
+        }
+      });
+    } catch (e) {}
+  }
   if ('serviceWorker' in navigator && !inNative && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js').then(function () {
@@ -1656,6 +1957,8 @@
   /* 大完成时刻：星光喷泉 + 暖光晕 + 全屏暖光闪 + 流星 + 暖话漂浮 */
   function magicDone(el, word) {
     if (!el || !motionOK()) return;
+    softTone(523.25, 0.22, 0.025);
+    setTimeout(function () { softTone(659.25, 0.35, 0.028); }, 130);
     burstAt(el, 20);
     warmHalo(el);
     warmFlash();
@@ -1777,7 +2080,8 @@
       sec.classList.add('flat-show');
     });
   } else {
-    goto(params.get('screen') || 'welcome');
+      var defaultScreen = (S.ageTierChosen && S.name) ? 'home' : 'welcome';
+      goto(params.get('screen') || defaultScreen);
   }
 
   /* ---------- 演示态（?demo=…，配合 noanim=1 用于截图评审） ---------- */

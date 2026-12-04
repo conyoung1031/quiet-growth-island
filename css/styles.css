@@ -1211,3 +1211,76 @@ body.native .toast{bottom:calc(104px + var(--safe-bottom))}
   body.native .tabbar{left:50%;transform:translateX(-50%);max-width:520px}
   body.native .toast{max-width:460px}
 }
+
+/* ===================== 真实产品升级：自定义小步 / 动态收藏卡 / 成长树年轮生命力 ===================== */
+
+/* 最近 7 天：只标"哪天来过"，不数连续、不打分 */
+.day-card{padding:16px 18px}
+.day-strip{display:flex;justify-content:space-between;gap:4px}
+.day-cell{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1}
+.day-dot{
+  width:22px;height:22px;border-radius:50%;
+  background:var(--card-2);border:1.5px solid var(--hair-soft);
+  transition:transform .45s var(--spring),background-color .3s ease,border-color .3s ease;
+}
+.day-cell.on .day-dot{
+  background:radial-gradient(circle at 50% 40%,#DCE7DA,#B9CDB5);
+  border-color:rgba(134,174,141,.55);
+}
+.day-cell.today .day-dot{box-shadow:0 0 0 3px rgba(76,114,100,.10)}
+.day-name{font-size:10.5px;color:var(--ink-3);font-weight:600;letter-spacing:.04em}
+.day-cell.on .day-name{color:var(--ink-2)}
+.day-cell.today .day-name{color:var(--green);font-weight:700}
+.custom-task-row{
+  display:flex;gap:8px;align-items:center;
+  margin-top:10px;padding-top:10px;
+  border-top:1px dashed var(--hair-soft);
+}
+.custom-task-input{
+  flex:1;height:40px;border-radius:14px;
+  border:1px solid var(--hair);background:var(--card-2);
+  padding:0 13px;font-size:13px;color:var(--ink);
+}
+.custom-task-input:focus{outline:none;border-color:var(--green)}
+.custom-task-btn{
+  width:auto !important;min-width:74px;min-height:40px !important;
+  padding:0 14px !important;font-size:12.5px !important;border-radius:14px !important;
+}
+
+/* 陪伴收藏卡：未解锁时安静虚化，解锁后温润高亮并带勾标 */
+#collectStrip .ccard{
+  position:relative;opacity:.48;
+  filter:saturate(.55);
+  transition:opacity .35s ease,filter .35s ease,transform .45s var(--spring),border-color .3s ease,box-shadow .3s ease;
+}
+#collectStrip .ccard.on{
+  opacity:1;filter:saturate(1);
+  border-color:rgba(76,114,100,.28);
+  box-shadow:0 12px 26px rgba(70,82,62,.11),inset 0 1px 0 rgba(255,255,255,.75);
+}
+#collectStrip .ccard.on::after{
+  content:"✓";position:absolute;top:10px;right:10px;
+  width:18px;height:18px;border-radius:50%;
+  background:var(--sage-pale);color:var(--green);
+  font-size:11px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* 成长树年轮：随点亮数量逐圈温润浮现，树芽随之舒展 */
+#treeArt .tree-ring{
+  opacity:.24;
+  transition:opacity .5s ease,stroke .5s ease,transform .5s var(--spring);
+  transform-box:fill-box;transform-origin:center;
+}
+#treeArt .tree-ring.on{
+  opacity:1;
+}
+#treeArt .tree-sprout{
+  transform-box:fill-box;transform-origin:center bottom;
+  transition:transform .55s var(--spring);
+}
+#treeArt .tree-sprout[data-stage="0"]{transform:scale(.82)}
+#treeArt .tree-sprout[data-stage="1"]{transform:scale(.95)}
+#treeArt .tree-sprout[data-stage="2"]{transform:scale(1.06)}
+#treeArt .tree-sprout[data-stage="3"]{transform:scale(1.16)}
+#treeArt .tree-sprout[data-stage="4"]{transform:scale(1.26)}
