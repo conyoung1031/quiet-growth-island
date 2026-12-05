@@ -51,6 +51,7 @@
     <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.6"/><path d="M12 3.2v2M12 18.8v2M3.2 12h2M18.8 12h2M5.8 5.8l1.4 1.4M16.8 16.8l1.4 1.4M18.2 5.8l-1.4 1.4M7.2 16.8l-1.4 1.4"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 5L7 8.5H4.5v7H7L11.5 19V5z"/><path d="M15 9.6a3.4 3.4 0 0 1 0 4.8"/><path d="M17.3 7.3a6.6 6.6 0 0 1 0 9.4"/></symbol>
     <symbol id="i-rain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 13.5h8.2a3.4 3.4 0 0 0 .8-6.7A4.8 4.8 0 0 0 7.2 7.3a3.3 3.3 0 0 0 .3 6.2z"/><path d="M8.5 16.5l-.9 2.2M12.3 16.5l-.9 2.2M16.1 16.5l-.9 2.2"/></symbol>
+    <symbol id="i-unsure" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5c4.4 0 8-3.1 8-7s-3.6-7-8-7-8 3.1-8 7c0 1.6.6 3.1 1.7 4.3L5 21l3.6-1.4c1 .6 2.2.9 3.4.9z"/><path d="M9 13.5h.01M12 13.5h.01M15 13.5h.01"/></symbol>
     <symbol id="i-brand" viewBox="0 0 32 32" aria-label="安静成长岛标识">
       <circle cx="25.4" cy="7.6" r="3.6" fill="#E9C87F"/>
       <path d="M5 21.6c0-5.9 4.9-10.7 11-10.7s11 4.8 11 10.7z" fill="#8FAE8B"/>
@@ -229,6 +230,9 @@
                 </div>
               </div>
             </div>
+
+            <!-- 家长小门不放进孩子的 tab 栏：孩子的导航里不该摆一扇「大人门」 -->
+            <button class="link-btn" data-goto="parent" style="opacity:.45;margin-top:8px">家长小门</button>
           </div>
         </section>
 
@@ -240,7 +244,7 @@
                 <span class="chip chip-mist"><svg class="ic"><use href="#i-pulse"/></svg>身体小门</span>
               </div>
               <h1 class="h1">身体在说什么？</h1>
-              <p class="sub">不用说对，也不用解释。选最像现在的一张卡。</p>
+              <p class="sub">不用说对，也不用解释。选最像现在的一张卡。说不清也没关系。</p>
             </div>
 
             <div class="body-grid">
@@ -275,6 +279,16 @@
                   <div class="bcard-desc">我还可以</div>
                 </div>
                 <div class="bcard-go">挑一个 2 分钟小步 →</div>
+              </button>
+              <!-- 「说不清」是一等公民：这类孩子最常见的状态就是分不清，
+                   逼他选一张卡等于逼他撒谎。选这张就先待一会儿，不追问、不给建议。 -->
+              <button class="bcard bcard-wide" data-pick="unknown" style="background:linear-gradient(165deg,#F1EDE2,#E6E0D0)">
+                <span class="bcard-ic" style="background:rgba(255,255,255,.6);color:var(--ink-2)"><svg class="ic ic-lg"><use href="#i-unsure"/></svg></span>
+                <div class="bcard-main">
+                  <div class="bcard-name">说不清</div>
+                  <div class="bcard-desc">不知道是什么，就是不太舒服</div>
+                </div>
+                <div class="bcard-go">先待一会儿 · 不用选 →</div>
               </button>
             </div>
 
@@ -491,6 +505,9 @@
                 <button class="btn btn-ghost custom-task-btn" id="customTaskBtn">换这个</button>
               </div>
             </div>
+
+            <!-- 作业急救在正式版里必须有小步页这个入口（否则只能从原型导航栏进，等于不存在） -->
+            <button class="link-btn" data-goto="clues" style="opacity:.75;margin-top:-4px">作业卡住了？去急救</button>
 
             <div class="distract-card" id="distractCard" hidden>
               <div class="h3">没关系，我们回到第一小步。</div>
@@ -717,31 +734,27 @@
           </div>
         </section>
 
-        <!-- ============ 10 轻学习 · 找线索 ============ -->
-        <section class="screen" id="scr-clues" data-name="找线索">
+        <!-- ============ 10 轻学习 · 作业急救 ============ -->
+        <section class="screen" id="scr-clues" data-name="作业急救">
           <div class="content">
             <div class="pagehead">
               <div class="ph-row">
-                <span class="chip chip-teal"><svg class="ic"><use href="#i-searchcheck"/></svg>支线 · 找线索</span>
+                <span class="chip chip-teal"><svg class="ic"><use href="#i-searchcheck"/></svg>支线 · 作业急救</span>
               </div>
-              <h1 class="h1">不会直接说答案</h1>
-              <p class="sub">我会陪你找线索、想办法、试一步；最后答案由你写出来。</p>
+              <h1 class="h1">卡住了？先选一个</h1>
+              <p class="sub">不用说是哪一科，也不用把题拍给我。选一个最像现在的，小岛给你三件能马上做的事。</p>
             </div>
 
-            <div class="card clue-input" id="clueInputCard">
-              <span class="cic"><svg class="ic"><use href="#i-scan"/></svg></span>
-              <div class="h3">拍题 / 读题 / 说题都可以</div>
-              <button class="btn btn-teal" id="clueStart" style="margin-top:16px">开始找线索</button>
-            </div>
-
-            <div class="card" id="clueTryCard">
-              <div class="eyebrow" style="margin-bottom:8px">写一写试试 · 小岛帮你把题拆开</div>
-              <div class="clue-try-row">
-                <input class="clue-input-box" id="clueTryInput" placeholder="比如：25 + 37 = ？" maxlength="24" aria-label="写一个算式">
-                <button class="btn btn-teal" id="clueTryBtn" style="width:auto;min-width:108px;min-height:44px;font-size:14px">拆一拆</button>
+            <div class="card">
+              <div class="eyebrow" style="margin-bottom:10px">现在最像哪一种？</div>
+              <div class="hint-chips" id="clueSituations">
+                <button class="hchip" data-sit="hate">一看到就烦</button>
+                <button class="hchip" data-sit="restless">坐不住</button>
+                <button class="hchip" data-sit="stuck">不会做</button>
+                <button class="hchip" data-sit="much">写不完</button>
+                <button class="hchip" data-sit="forgot">忘了老师说的</button>
               </div>
-              <div id="clueTryOut" hidden></div>
-              <p class="tiny-note" style="text-align:left;margin-top:10px">支持整数加减乘除；应用题、分数这类更复杂的，小岛会带你直接走四步法。不会说出结果，一切都在你的手机里。</p>
+              <div class="hint-bubble" id="cluePlan" hidden></div>
             </div>
 
             <div class="card" style="padding-top:8px;padding-bottom:6px" id="clueStepsCard">
@@ -767,19 +780,10 @@
               </div>
             </div>
 
-            <div class="hint-label">卡住了？再帮我一下 <span class="muted" style="font-weight:600;font-size:11px">（不会给答案）</span></div>
-            <div class="hint-chips" id="hintChips">
-              <button class="hchip" data-hint="draw">画图提示</button>
-              <button class="hchip" data-hint="similar">类似小题</button>
-              <button class="hchip" data-hint="next">下一小步</button>
-              <button class="hchip" data-hint="why">错因提醒</button>
-            </div>
-            <div class="hint-bubble" id="hintBubble" hidden></div>
-
             <div class="flex-sp"></div>
             <div class="card card-dark-teal" style="padding:16px 20px">
-              <b style="font-size:13.5px">线索规则</b>
-              <p style="font-size:12px;color:#C9D6CB;margin-top:2px">小岛不会说出最终答案，也不会替你写。</p>
+              <b style="font-size:13.5px">急救规则</b>
+              <p style="font-size:12px;color:#C9D6CB;margin-top:2px">小岛不给答案，也不替你写。它只帮你把第一步拆小。</p>
             </div>
           </div>
         </section>
@@ -870,10 +874,10 @@
               </div>
               <div class="set-row">
                 <div>
-                  <div class="set-name">找线索不给最终答案</div>
-                  <div class="set-desc">只提供画图、类似小题和下一小步</div>
+                  <div class="set-name">作业急救不给答案</div>
+                  <div class="set-desc">只给能马上做的三件事，不给结果</div>
                 </div>
-                <button class="switch on" id="pNoAnswer" role="switch" aria-checked="true" aria-label="找线索不给最终答案"></button>
+                <button class="switch on" id="pNoAnswer" role="switch" aria-checked="true" aria-label="作业急救不给答案"></button>
               </div>
             </div>
 
@@ -942,7 +946,7 @@
 
             <div class="card">
               <div class="eyebrow" style="margin-bottom:6px">关于</div>
-              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">1.2.0</span></p>
+              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">1.3.0</span></p>
               <p class="tiny-note" style="text-align:left;margin-top:10px">不比较 · 不催促 · 不打分 · 纯本地运行</p>
             </div>
 
@@ -960,7 +964,6 @@
         <button class="tab" data-goto="body"><svg class="ic"><use href="#i-pulse"/></svg>身体<i class="tab-dot"></i></button>
         <button class="tab" data-goto="rest"><svg class="ic"><use href="#i-waves"/></svg>休息<i class="tab-dot"></i></button>
         <button class="tab" data-goto="growth"><svg class="ic"><use href="#i-tree"/></svg>小树<i class="tab-dot"></i></button>
-        <button class="tab" data-goto="parent"><svg class="ic"><use href="#i-door"/></svg>小门<i class="tab-dot"></i></button>
       </nav>
 
       <div class="toast" id="toast"><svg class="ic"><use href="#i-check"/></svg><span id="toastText">小岛记下了</span></div>

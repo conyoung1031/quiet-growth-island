@@ -22,7 +22,7 @@
     { id: 'rest',      en: 'REST' },
     { id: 'restclose', en: 'LANDING' },
     { id: 'growth',    en: 'GROWTH TREE' },
-    { id: 'clues',     en: 'CLUE ROPE' },
+    { id: 'clues',     en: 'HOMEWORK SOS' },
     { id: 'parent',    en: 'PARENT GATE' },
     { id: 'privacy',   en: 'ABOUT & PRIVACY' }
   ];
@@ -322,6 +322,7 @@
     if (id === 'step') resetStep();
     if (id === 'rest') resetRest();
     if (id === 'restclose') startWaves();
+    if (id === 'clues') resetClues();   /* 每次进来都是干净的四步法 */
     /* 每次回到首页都重新决定建议：孩子选了身体状态、家长改了设置、
        时间变了，首页都必须是当下这一条，而不是启动时那条旧的 */
     if (id === 'home') renderHome();
@@ -405,7 +406,7 @@
   function decideSuggestion() {
     if (S.sessionDone >= 3) return { id: 'doneToday', why: '小岛陪你收尾' };
     if (S.declinedOnce)     return { id: 'idle',      why: '你说想歇一会儿' };
-    var bodyMap = { cloud: 'observe', fire: 'breath', spring: 'move', battery: 'waves', green: 'step' };
+    var bodyMap = { cloud: 'observe', fire: 'breath', spring: 'move', battery: 'waves', green: 'step', unknown: 'idle' };
     if (S.lastBody && bodyMap[S.lastBody]) return { id: bodyMap[S.lastBody], why: '跟着你选的身体状态' };
     var h = S.qaHour != null ? S.qaHour : new Date().getHours();
     if (h >= 20 || h < 6) return { id: 'waves', why: '现在晚了，安排轻一点的' };   /* 睡前安全线：夜间只推轻内容 */
@@ -625,7 +626,8 @@
     spring:  { label: '就它了，去放电',     goto: 'move' },
     fire:    { label: '就它了，去凉凉火',   goto: 'breath' },
     battery: { label: '就它了，去充电',     goto: 'rest' },
-    green:   { label: '就它了，去迈一小步', goto: 'step' }
+    green:   { label: '就它了，去迈一小步', goto: 'step' },
+    unknown: { label: '说不清也没关系，先待一会儿', goto: '_stay' }
   };
   $$('.bcard').forEach(function (card) {
     card.addEventListener('click', function () {
@@ -633,7 +635,19 @@
       $$('.bcard').forEach(function (c) { c.classList.remove('sel'); });
       card.classList.add('sel');
       S.bodyPick = pick;
-      $('#bodyBtn').textContent = BODY_MAP[pick].label;
+      var btn = $('#bodyBtn');
+      btn.textContent = BODY_MAP[pick].label;
+      /* 6 张卡之后确认按钮会落到折叠线以下：选完卡就把它滚进视野，
+         不然孩子选完了却不知道下一步在哪。
+         用 offsetTop 算（getBoundingClientRect 会被切屏动画的 transform 干扰），
+         并留出 tab 栏的高度，别让按钮被它盖住。 */
+      var vp = $('#viewport');
+      if (vp && btn) {
+        var content = btn.closest ? btn.closest('.content') : null;
+        var bottom = (content ? content.offsetTop : 0) + btn.offsetTop + btn.offsetHeight;
+        var want = bottom - (vp.clientHeight - 112);
+        if (want > vp.scrollTop) vp.scrollTop = want;
+      }
     });
   });
   $('#bodyBtn').addEventListener('click', function () {
@@ -642,6 +656,14 @@
     S.lastBody = pick;           /* 记住身体状态：首页建议会跟着它走 */
     record('said', true);        /* 孩子表达了现在的身体感受 → 点亮「我说出来了」 */
     saveRecords();
+    if (m.goto === '_stay') {
+      /* 说不清：不追问、不给建议，先陪着 */
+      goto('home');
+      $('#breatheCard').hidden = false;
+      $('#restLink').hidden = true;
+      toast('说不清也没关系，小岛先陪你待一会儿');
+      return;
+    }
     goto(m.goto);
   });
 
@@ -1204,17 +1226,33 @@
     goto('home');
   });
 
-  /* ---------- 找线索 ---------- */
-  $('#clueStart').addEventListener('click', function () {
-    $('#clueInputCard').hidden = true;
-    setClueActive(1);
-    toast('好，一步一步来');
-  });
+  /* ---------- 作业急救 ----------
+     原来这里是一个"算式解析器"（只能解析整数加减乘除）。
+     它的问题不是不准，是**给人「它会做题」的错觉**：应用题、分数、几何全都退回四步法，
+     而四步法才是真价值。所以现在不再碰算式，只给「能马上做的三件事」。
+     不给答案、不替他写——「不给答案」由代码强制执行。 */
+  var CLUE_SITUATIONS = {
+    hate:     { t: '一看到就烦', steps: ['把作业本拿出来摊开，其他先不管', '写上今天的日期和名字——这就算开始了', '挑最小的那一题，做完就可以停一下'] },
+    restless: { t: '坐不住',     steps: ['站起来喝一口水，伸个懒腰', '去「动一动」放 30 秒电再回来', '把桌面清出一块，只留这一样'] },
+    stuck:    { t: '不会做',     steps: ['把题目读两遍，圈出不认识的词', '找一道更像的小题先做', '画个图：把题目里的东西画出来'] },
+    much:     { t: '写不完',     steps: ['先挑最容易的一题做完', '做完一题就画个勾，剩下的先不管', '告诉大人「我今天做到这里」'] },
+    forgot:   { t: '忘了老师说的', steps: ['翻到作业本最后一页，看看有没有记', '问一个同学或老师，不用不好意思', '实在不知道，就先做会的那部分'] }
+  };
   function setClueActive(n) {
     $$('#clueStepsCard .clue-step').forEach(function (row) {
       var k = parseInt(row.getAttribute('data-step'), 10);
       row.classList.toggle('active', k === n && !row.classList.contains('done'));
     });
+  }
+  function resetClues() {
+    $$('#clueStepsCard .clue-step').forEach(function (row) {
+      row.classList.remove('done');
+      row.classList.remove('active');
+    });
+    $$('#clueSituations .hchip').forEach(function (c) { c.classList.remove('on'); });
+    var plan = $('#cluePlan');
+    if (plan) plan.hidden = true;
+    setClueActive(1);
   }
   $$('#clueStepsCard .clue-step').forEach(function (row) {
     row.addEventListener('click', function () {
@@ -1228,95 +1266,30 @@
       else { bumpStat('clues', null); record('checked'); }
     });
   });
-  var HINTS = {
-    draw:    { t: '画图提示', d: '画 8 个小圆表示 8 块饼干，再划掉 3 个，看看还剩几个。' },
-    similar: { t: '类似小题', d: '先做一道更小的：5 − 2 = ？做完再回来试原来的题。' },
-    next:    { t: '下一小步', d: '下一步只做一件事：把要合起来的两个数字圈在一起。' },
-    why:     { t: '错因提醒', d: '刚才那一步，是不是把「拿走一部分」当成了「合起来」？再看一眼题目里的词。' }
-  };
-  $$('#hintChips .hchip').forEach(function (chip) {
-    chip.addEventListener('click', function () {
+  var clueSit = $('#clueSituations');
+  if (clueSit) {
+    clueSit.addEventListener('click', function (e) {
+      var chip = e.target.closest('.hchip');
+      if (!chip) return;
+      var key = chip.getAttribute('data-sit');
       var on = chip.classList.contains('on');
-      $$('#hintChips .hchip').forEach(function (c) { c.classList.remove('on'); });
-      if (on) { $('#hintBubble').hidden = true; return; }
+      $$('#clueSituations .hchip').forEach(function (c) { c.classList.remove('on'); });
+      var plan = $('#cluePlan');
+      if (on) { plan.hidden = true; return; }
       chip.classList.add('on');
-      var h = HINTS[chip.getAttribute('data-hint')];
-      var bubble = $('#hintBubble');
-      bubble.innerHTML = '<b><svg class="ic"><use href="#i-searchcheck"/></svg>' + h.t + ' · 不给答案</b>' + h.d;
-      bubble.hidden = false;
+      var s = CLUE_SITUATIONS[key];
+      if (!s) return;
+      /* 家长关掉「不给答案」时，才补一条"可以先看例题/答案再回来" */
+      var extra = S.settings.noAnswer === false
+        ? '<li>需要的话，可以先看例题或答案，再回来自己做一遍</li>'
+        : '';
+      plan.innerHTML =
+        '<b><svg class="ic"><use href="#i-searchcheck"/></svg>' + s.t + ' · 三件能马上做的事</b>' +
+        '<ol>' + s.steps.map(function (x) { return '<li>' + x + '</li>'; }).join('') + extra + '</ol>';
+      plan.hidden = false;
+      softTone(440, 0.18, 0.018);
     });
-  });
-
-  /* ---------- 找线索 · 纯规则题目解析（零模型；「不给答案」由代码强制执行） ---------- */
-  function parseClue(str) {
-    var s = String(str).replace(/[？?=＝]/g, ' ');
-    /* 分数（1/2、1／3）先不解析：数字会被当成两个独立数字，给出"先画 2 个小点"这种错误引导。
-       直接退回四步法，比给错提示更安全。 */
-    if (/\d\s*[\/⁄／]\s*\d/.test(s)) return null;
-    var m = s.match(/(\d+)\s*([+\-＋－×xX*÷])\s*(\d+)/);
-    if (!m) return null;
-    var opRaw = m[2];
-    var op = (opRaw === '+' || opRaw === '＋') ? 'plus'
-           : (opRaw === '×' || opRaw === 'x' || opRaw === 'X' || opRaw === '*') ? 'mul'
-           : (opRaw === '÷') ? 'div' : 'minus';
-    return { a: parseInt(m[1], 10), op: op, b: parseInt(m[3], 10) };
   }
-  function clueHints(p) {
-    var draw, sim, next, why;
-    if (p.op === 'minus') {
-      draw = p.a >= 20
-        ? '画 ' + p.a + ' 个小点（10 个一排更好数），划掉 ' + p.b + ' 个，数数剩下几个。'
-        : '画 ' + p.a + ' 个小圆，划掉 ' + p.b + ' 个，数数剩下几个。';
-      sim  = (p.a - 1 >= p.b)
-        ? '先做一道更小的：' + (p.a - 1) + ' − ' + p.b + ' = ？做完再回来。'
-        : '这题减不开，先检查一下数字有没有抄反。';
-      next = '下一步只做一件事：把 ' + p.a + ' 个小点画出来。';
-      why  = '如果数出来变多了，看看是不是把「拿走一部分」看成了「合起来」。';
-    } else if (p.op === 'plus') {
-      draw = '先画 ' + p.a + ' 个小点，再画 ' + p.b + ' 个，数数一共几个。';
-      sim  = (p.a >= 20)
-        ? '先拆整十：' + (Math.floor(p.a / 10) * 10) + ' + ' + (p.a % 10) + ' + ' + p.b + ' = ？做完再回来。'
-        : '先做一道更小的：' + p.a + ' + ' + Math.max(1, p.b - 1) + ' = ？做完再回来。';
-      next = '下一步只做一件事：把两部分圈在一起。';
-      why  = '如果数出来变少了，看看是不是把「合起来」看成了「拿走」。';
-    } else if (p.op === 'mul') {
-      draw = '每堆摆 ' + p.a + ' 个，摆 ' + p.b + ' 堆，数数一共几个。';
-      sim  = '先做一道更小的：2 × ' + p.b + ' = ？做完再回来。';
-      next = '下一步只做一件事：摆好第一堆。';
-      why  = '乘法是「几个几」，看看题目问的是几个几。';
-    } else {
-      draw = '把 ' + p.a + ' 个小圆平均分一分，看看每堆几个。';
-      sim  = '先做一道更小的：' + (p.b * 2) + ' ÷ ' + p.b + ' = ？做完再回来。';
-      next = '下一步只做一件事：先分第一堆。';
-      why  = '除法是「平均分」，看看是分东西还是分组。';
-    }
-    return [
-      ['找一找', '题目里的数字是 ' + p.a + ' 和 ' + p.b + '，先圈出来。'],
-      ['想一想', why],
-      ['画图提示', draw],
-      ['类似小题', sim],
-      ['下一小步', next]
-    ];
-  }
-  $('#clueTryBtn').addEventListener('click', function () {
-    var out = $('#clueTryOut');
-    var p = S.settings.noAnswer === false ? parseClue($('#clueTryInput').value) : null;
-    if (!p) {
-      out.hidden = false;
-      out.innerHTML = '<div class="parse-item"><b>试一试</b><span>' +
-        (S.settings.noAnswer === false
-          ? '小岛还没学会这种题。没关系，用下面四步来：先找一找数字和词。'
-          : '家长开了「不给最终答案」。用下面四步来：先找一找数字和词，再想一想。') +
-        '</span></div>';
-      return;
-    }
-    out.hidden = false;
-    out.innerHTML = clueHints(p).map(function (h) {
-      return '<div class="parse-item"><b>' + h[0] + '</b><span>' + h[1] + '</span></div>';
-    }).join('');
-    burstAt($('#clueTryBtn'), 12);
-    toast('题目拆好了，不给答案');
-  });
 
   /* ---------- 家长小门 ---------- */
   var PARENT_MODES = [
@@ -1417,7 +1390,7 @@
     S.settings.noAnswer = on;
     this.setAttribute('aria-checked', on ? 'true' : 'false');
     saveRecords();
-    toast(on ? '找线索只给提示，不给最终答案' : '找线索会给出更多分析');
+    toast(on ? '作业急救只给步骤，不给答案' : '作业急救会补一条「可以先看例题再回来」');
   });
   var pSound = $('#pSound');
   if (pSound) {
@@ -1654,6 +1627,9 @@
       ['.bcard[data-pick="battery"] .bcard-go', 'text', '去充电 · 休息 5 分钟'],
       ['.bcard[data-pick="green"] .bcard-name', 'text', '小绿灯'],
       ['.bcard[data-pick="green"] .bcard-desc', 'text', '我还可以'],
+      ['.bcard[data-pick="unknown"] .bcard-name', 'text', '说不清'],
+      ['.bcard[data-pick="unknown"] .bcard-desc', 'text', '不知道，就是不舒服'],
+      ['.bcard[data-pick="unknown"] .bcard-go', 'text', '先待一会儿 · 不用选 →'],
       ['.charge-card .eyebrow', 'text', '身体需要什么吗？'],
       ['#scr-calm .h1', 'text', '把云慢慢吹开'],
       ['#scr-calm .sub', 'text', '找到就点亮一颗小石头。不用写，也不用说。'],
@@ -1709,6 +1685,9 @@
       ['.bcard[data-pick="battery"] .bcard-go', 'text', '去充电 · 休息 5 分钟'],
       ['.bcard[data-pick="green"] .bcard-name', 'text', '状态在线'],
       ['.bcard[data-pick="green"] .bcard-desc', 'text', '还能再推一步'],
+      ['.bcard[data-pick="unknown"] .bcard-name', 'text', '说不清'],
+      ['.bcard[data-pick="unknown"] .bcard-desc', 'text', '讲不上来，就是不对劲'],
+      ['.bcard[data-pick="unknown"] .bcard-go', 'text', '先待一会儿 · 不用选 →'],
       ['.charge-card .eyebrow', 'text', '先检查一下身体状态'],
       ['#scr-calm .h1', 'text', '注意力着陆 5-4-3-2-1'],
       ['#scr-calm .sub', 'text', '循证度很高的走神急救法。照着下面的地图走一遍。'],
@@ -1742,6 +1721,9 @@
     ['.bcard[data-pick="battery"] .bcard-go', 'text', '去充电 · 休息 5 分钟'],
     ['.bcard[data-pick="green"] .bcard-name', 'text', '小绿灯'],
     ['.bcard[data-pick="green"] .bcard-desc', 'text', '我还可以'],
+    ['.bcard[data-pick="unknown"] .bcard-name', 'text', '说不清'],
+    ['.bcard[data-pick="unknown"] .bcard-desc', 'text', '不知道，就是不太舒服'],
+    ['.bcard[data-pick="unknown"] .bcard-go', 'text', '先待一会儿 · 不用选 →'],
     ['.charge-card .eyebrow', 'text', '身体需要什么吗？'],
     ['#scr-calm .h1', 'text', '把云慢慢吹开'],
     ['#scr-calm .sub', 'text', '找到就点亮一颗小石头。不用写，也不用说。'],
@@ -2092,7 +2074,7 @@
     if (typeof o.days === 'number' && o.days > 0) out.days = Math.floor(o.days);
     if (typeof o.customTask === 'string') out.customTask = o.customTask.slice(0, 16);
     if (typeof o.taskIdx === 'number' && o.taskIdx >= -1 && o.taskIdx <= 2) out.taskIdx = o.taskIdx;
-    if (['cloud', 'spring', 'fire', 'battery', 'green'].indexOf(o.body) >= 0) out.body = o.body;
+    if (['cloud', 'spring', 'fire', 'battery', 'green', 'unknown'].indexOf(o.body) >= 0) out.body = o.body;
     if (typeof o.name === 'string') out.name = o.name.slice(0, 8);
     if (['young', 'mid', 'teen'].indexOf(o.tier) >= 0) out.tier = o.tier;
     if (typeof o.praise === 'string') out.praise = o.praise.slice(0, 24);
@@ -2223,33 +2205,6 @@
     document.body.appendChild(h);
     setTimeout(function () { h.remove(); }, 1100);
   }
-  function warmFlash() {
-    if (!motionOK()) return;
-    var f = document.createElement('span');
-    f.className = 'warm-flash';
-    document.body.appendChild(f);
-    setTimeout(function () { f.remove(); }, 1100);
-  }
-  function meteors(n) {
-    if (!motionOK()) return;
-    for (var i = 0; i < n; i++) {
-      (function (k) {
-        setTimeout(function () {
-          var m = document.createElement('span');
-          m.className = 'meteor';
-          m.style.left = (40 + Math.random() * 240) + 'px';
-          m.style.top = (50 + Math.random() * 130) + 'px';
-          document.body.appendChild(m);
-          fxEls.push(m);
-          setTimeout(function () { 
-            m.remove(); 
-            var idx = fxEls.indexOf(m);
-            if (idx >= 0) fxEls.splice(idx, 1);
-          }, 1250);
-        }, k * 260);
-      })(i);
-    }
-  }
   function floatHeart(el) {
     if (!el || !motionOK()) return;
     var r = el.getBoundingClientRect();
@@ -2299,38 +2254,20 @@
       })(i);
     }
   }
-  /* 完成时：一圈水纹，从按钮中心慢慢散开 */
-  function rippleRing(el) {
-    if (!el || !motionOK()) return;
-    var r = el.getBoundingClientRect();
-    var d = document.createElement('span');
-    d.className = 'ripple-ring';
-    d.style.left = (r.left + r.width / 2) + 'px';
-    d.style.top = (r.top + r.height / 2) + 'px';
-    d.style.width = d.style.height = Math.max(r.width, r.height) + 'px';
-    document.body.appendChild(d);
-    setTimeout(function () { d.remove(); }, 1000);
-  }
-  /* 大完成时刻：星光喷泉 + 暖光晕 + 全屏暖光闪 + 流星 + 暖话漂浮 */
+  /* 完成时刻：只留三层，而且都慢
+     —— 这个 App 自己写着「不做多巴胺式连击」，完成瞬间就不该是最强的一次刺激。
+     1) 一圈暖光晕（"有好事发生了"）
+     2) 一句浮起来的话（把这一刻命名）
+     3) 几片缓缓飘落的叶子（"做完了，可以歇了"）
+     原来这里叠了 9 层（粒子 20 颗 + 全屏暖光闪 + 流星 + 水纹 + 掠光…），
+     对 ADHD 孩子来说，强刺激之后反而更难回到平静。 */
   function magicDone(el, word) {
     if (!el || !motionOK()) return;
-    softTone(523.25, 0.22, 0.025);
-    setTimeout(function () { softTone(659.25, 0.35, 0.028); }, 130);
-    burstAt(el, 20);
+    softTone(523.25, 0.22, 0.022);
+    setTimeout(function () { softTone(659.25, 0.38, 0.024); }, 160);
     warmHalo(el);
-    warmFlash();
-    meteors(3);
-    rippleRing(el);
-    fallingLeaves(el, 7);
     if (word) floatWord(el, word);
-    /* 卡片掠光：完成瞬间一道柔光扫过 */
-    var card = el.closest ? el.closest('.card') : null;
-    if (card) {
-      card.classList.remove('sheen');
-      void card.offsetWidth;
-      card.classList.add('sheen');
-      setTimeout(function () { card.classList.remove('sheen'); }, 1250);
-    }
+    fallingLeaves(el, 5);
   }
   /* 环境魔法：小岛上的萤火虫（暖金色，缓慢漂移） */
   function spawnFireflies() {
@@ -2392,7 +2329,7 @@
   var rst = parseInt(params.get('rst'), 10);
   if ([3, 5, 10].indexOf(rst) >= 0) S.settings.rest = rst;
   var bodyP = params.get('body');
-  if (bodyP && ['cloud', 'spring', 'fire', 'battery', 'green'].indexOf(bodyP) >= 0) S.lastBody = bodyP;
+  if (bodyP && ['cloud', 'spring', 'fire', 'battery', 'green', 'unknown'].indexOf(bodyP) >= 0) S.lastBody = bodyP;
   var hh = parseInt(params.get('hour'), 10);
   if (!isNaN(hh) && hh >= 0 && hh <= 23) S.qaHour = hh;
   if (params.get('decline') === '1') S.declinedOnce = true;
@@ -2470,26 +2407,17 @@
       $('#restNow').textContent = '在播放 · 听一阵森林风';
       playNature('forest');
     }
-    if (d === 'parsetest') {
-      ['25 + 37 = ？', '8 - 3', '6 × 4 = ?', '144 ÷ 12', '一道分数应用题怎么办'].forEach(function (q) {
-        var p = parseClue(q);
-        console.log('[parsetest] "' + q + '" => ' + (p ? (p.a + ' ' + p.op + ' ' + p.b) : '退回四步法'));
-      });
-      goto('clues');
-      $('#clueTryInput').value = '25 + 37 = ？';
-      $('#clueTryBtn').click();
-    }
     if (d === 'cluesmid') {
       goto('clues');
-      $('#clueStart').click();
       $('.clue-step[data-step="1"]').click();
       $('.clue-step[data-step="2"]').click();
-      $('.hchip[data-hint="draw"]').click();
+      var sit = $('.hchip[data-sit="stuck"]');
+      if (sit) sit.click();
     }
-    if (d === 'parse') {
+    if (d === 'cluesstuck') {
       goto('clues');
-      $('#clueTryInput').value = '25 + 37 = ？';
-      $('#clueTryBtn').click();
+      var sit2 = $('.hchip[data-sit="stuck"]');
+      if (sit2) sit2.click();
     }
     if (d === 'breathdone') {
       goto('breath');

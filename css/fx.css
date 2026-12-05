@@ -229,17 +229,6 @@
   100%{opacity:0;transform:translate3d(var(--lx,40px),180px,0) rotate(var(--lr,240deg)) scale(1)}
 }
 
-/* ---------- 完成时的水纹扩散（比粒子更安静） ---------- */
-.ripple-ring{
-  position:fixed;z-index:997;pointer-events:none;border-radius:50%;
-  border:2px solid rgba(134,174,141,.55);
-  animation:ringBig .9s ease-out forwards;
-}
-@keyframes ringBig{
-  0%{transform:translate(-50%,-50%) scale(.3);opacity:.7}
-  100%{transform:translate(-50%,-50%) scale(1.8);opacity:0}
-}
-
 /* ---------- 统一关闭：截图模式与减少动效 ---------- */
 body.noanim .hero::before,
 body.noanim .hero-art *,
@@ -259,7 +248,7 @@ body.noanim .main-card .btn,
 body.noanim .avatar-chip{
   animation:none !important;
 }
-body.noanim .leaf,body.noanim .ripple-ring{display:none !important}
+body.noanim .leaf{display:none !important}
 
 @media (prefers-reduced-motion:reduce){
   .hero::before,

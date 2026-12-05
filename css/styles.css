@@ -609,15 +609,7 @@ body[data-screen="welcome"] .tabbar{display:none}
 .encourage .enc-label{font-size:12px;font-weight:700;color:var(--mist-deep);margin-bottom:6px}
 .encourage p{font-family:var(--font-display);font-size:15px;line-height:1.8;color:var(--ink)}
 
-/* ===================== 找线索 ===================== */
-.clue-input{padding:26px 22px;text-align:center}
-.clue-input .cic{
-  width:56px;height:56px;border-radius:20px;margin:0 auto 12px;
-  background:#E3ECEA;color:var(--teal);
-  display:flex;align-items:center;justify-content:center;
-}
-.clue-input .cic .ic{width:26px;height:26px}
-.clue-input .h3{font-size:14.5px;font-weight:700;color:var(--teal-deep)}
+/* ===================== 作业急救 ===================== */
 .clue-step{
   display:flex;gap:13px;padding:15px 2px;
   border-bottom:1px dashed var(--hair-soft);
@@ -645,7 +637,6 @@ body[data-screen="welcome"] .tabbar{display:none}
 .clue-step .cchk .ic{width:12px;height:12px;opacity:0}
 .clue-step.done .cchk{background:var(--green);border-color:transparent}
 .clue-step.done .cchk .ic{opacity:1}
-.hint-label{margin:18px 2px 10px;font-size:13px;font-weight:700}
 .hint-chips{display:flex;flex-wrap:wrap;gap:8px}
 .hchip{
   height:34px;padding:0 14px;border-radius:999px;font-size:12.5px;font-weight:600;
@@ -659,8 +650,12 @@ body[data-screen="welcome"] .tabbar{display:none}
   font-size:13px;line-height:1.75;color:var(--teal-deep);
   animation:screenIn .3s ease;
 }
-.hint-bubble b{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px;letter-spacing:.04em}
+.hint-bubble b{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px;letter-spacing:.04em}
 .hint-bubble b .ic{width:14px;height:14px}
+/* 三件能马上做的事：编号列表，比一整段话好读 */
+.hint-bubble ol{margin:0;padding-left:20px}
+.hint-bubble li{margin:5px 0}
+.hint-bubble li::marker{font-weight:700;color:var(--teal)}
 
 /* ===================== 家长小门 ===================== */
 .parent-dark{padding:22px}
@@ -847,25 +842,6 @@ body.noanim *,body.noanim *::before,body.noanim *::after{
   font-size:10.5px;color:var(--ink-3);
 }
 
-/* ===================== 找线索 · 规则解析 ===================== */
-.clue-try-row{display:flex;gap:10px;align-items:center}
-.clue-input-box{
-  flex:1;height:48px;border-radius:16px;border:1px solid var(--hair);
-  background:var(--card-2);padding:0 16px;font-size:16px;
-  font-family:var(--font-display);letter-spacing:.06em;color:var(--ink);
-}
-.clue-input-box:focus{outline:none;border-color:var(--teal)}
-.parse-item{
-  display:flex;gap:10px;align-items:flex-start;
-  padding:11px 2px;border-bottom:1px dashed var(--hair-soft);
-  font-size:12.5px;line-height:1.7;color:var(--ink-2);
-}
-.parse-item:last-child{border-bottom:none}
-.parse-item b{
-  flex:none;font-size:11px;font-weight:700;color:var(--teal);
-  background:rgba(39,96,97,.1);border-radius:8px;padding:2px 8px;margin-top:2px;
-}
-
 /* ===================== 健康休息 · 丰富版 ===================== */
 .tiles-2{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .tile.tile-h{
@@ -989,23 +965,6 @@ body.noanim *,body.noanim *::before,body.noanim *::after{
 @keyframes halo{
   0%{opacity:.85;transform:translate(-50%,-50%) scale(.25)}
   100%{opacity:0;transform:translate(-50%,-50%) scale(3.4)}
-}
-.warm-flash{
-  position:fixed;inset:0;z-index:997;pointer-events:none;
-  background:radial-gradient(circle at 50% 58%,rgba(239,200,127,.26),rgba(239,200,127,0) 62%);
-  opacity:0;animation:wflash 1s ease-out forwards;
-}
-@keyframes wflash{0%{opacity:0}28%{opacity:.55}100%{opacity:0}}
-.meteor{
-  position:fixed;z-index:998;pointer-events:none;
-  width:96px;height:3px;border-radius:3px;
-  background:linear-gradient(90deg,rgba(244,224,180,0),#F4E0B4);
-  opacity:0;animation:meteor 1.15s ease-in forwards;
-}
-@keyframes meteor{
-  0%{opacity:0;transform:translate(0,0) rotate(-24deg)}
-  15%{opacity:1}
-  100%{opacity:0;transform:translate(250px,150px) rotate(-24deg)}
 }
 .float-heart{
   position:fixed;z-index:999;pointer-events:none;
@@ -1145,15 +1104,6 @@ body.noanim *,body.noanim *::before,body.noanim *::after{
 .btn-orange{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 12px 24px rgba(201,126,79,.3)}
 .btn-teal{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 12px 24px rgba(28,79,80,.28)}
 
-/* 完成掠光 */
-.card.sheen::before{
-  content:"";position:absolute;inset:0;border-radius:inherit;z-index:2;pointer-events:none;
-  background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.55) 46%,transparent 60%);
-  background-size:260% 100%;background-position:120% 0;
-  animation:sheenMove 1.15s ease-out forwards;
-}
-@keyframes sheenMove{to{background-position:-80% 0}}
-
 /* 进度环柔光 */
 .ring .fg{filter:drop-shadow(0 0 4px rgba(233,200,127,.45))}
 
@@ -1272,8 +1222,6 @@ body.quiet .rule-card,
 body.quiet .lib-strip,
 body.quiet .custom-task-row,
 body.quiet .action-chips,
-body.quiet .hint-label,
-body.quiet #hintChips,
 body.quiet .card-dark-teal,
 body.quiet .card-dark-green,
 body.quiet .rest-note,
