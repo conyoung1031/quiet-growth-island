@@ -206,6 +206,8 @@ previews/             # 14 屏 + 交互态截图与全景长图
 
 Capacitor 8 把整站打包进 APK，离线可用，没有地址栏。包名 `com.conyoung.island`，minSdk 24（Android 7.0+），竖屏锁定。
 
+当前发行版：**2.0.0（versionCode 6）**，v2 签名 + zipalign，产物 `android/app/build/outputs/apk/release/app-release.apk`（约 3.1 MB）。
+
 **制作人：大圣**（App 内欢迎页底部、家长小门底部、隐私页「关于」卡均有署名，APK 元数据里也有 `app.author`）。
 
 目标平台跟随最新：`compileSdk = targetSdk = 37`（Android 17）。
