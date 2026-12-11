@@ -24,6 +24,7 @@
     { id: 'growth',    en: 'GROWTH TREE' },
     { id: 'clues',     en: 'HOMEWORK SOS' },
     { id: 'parent',    en: 'PARENT GATE' },
+    { id: 'observe',   en: 'OBSERVE & CLINIC' },
     { id: 'privacy',   en: 'ABOUT & PRIVACY' }
   ];
 
@@ -37,6 +38,8 @@
     day: '',
     daysVisited: 0,
     stats: { calm: 0, breath: 0, move: 0, step: 0, rest: 0, clues: 0 },
+    /* 家长观察（只有家长端可见；孩子端任何页面都不显示这份数据） */
+    obs: {},
     customTask: '',
     name: '',
     ageTier: 'mid',
@@ -60,7 +63,7 @@
   /* ---------- 存档版本 + 每日翻篇 ----------
      成长记录是"今天"的事：跨天打开时把昨天的归档进 history，今天从零开始。
      不清零的话，孩子用完第一天，所有勾和收藏就永远亮着，第二天毫无变化。 */
-  var STORE_VERSION = 2;
+  var STORE_VERSION = 3;
   function todayKey(d) {
     d = d || new Date();
     var m = d.getMonth() + 1, dd = d.getDate();
@@ -113,6 +116,7 @@
       S.records = raw.r || {};
       S.collected = raw.c || {};
       S.history = (raw.history && typeof raw.history === 'object') ? raw.history : {};
+      S.obs = (raw.obs && typeof raw.obs === 'object') ? raw.obs : {};
       S.day = typeof raw.day === 'string' ? raw.day : '';
       if (raw.stats && typeof raw.stats === 'object') {
         ['calm', 'breath', 'move', 'step', 'rest', 'clues'].forEach(function (k) {
@@ -149,7 +153,7 @@
     try {
       localStorage.setItem('qgi-records', JSON.stringify({
         v: STORE_VERSION,
-        r: S.records, c: S.collected, stats: S.stats, history: S.history, day: S.day, days: S.daysVisited,
+        r: S.records, c: S.collected, stats: S.stats, history: S.history, obs: S.obs, day: S.day, days: S.daysVisited,
         customTask: S.customTask, taskIdx: S.step.task,
         body: S.lastBody, name: S.name, tier: S.ageTier,
         settings: S.settings, praise: S.praise
@@ -224,6 +228,7 @@
         : '树记住了这 ' + doneCount + ' 份努力';
     }
     renderDayStrip();
+    renderInsights(); /* 只用孩子自己看得到的记录，家长观察一律不进孩子端 */
     applyPraise(); /* 家长写的鼓励语，始终显示在「今天的鼓励」卡上 */
   }
 
@@ -253,6 +258,59 @@
         ? '这 7 天，小岛陪你做了 ' + weekTotal + ' 件小事。'
         : '这 7 天还没有记录。哪一天开始都可以。';
     }
+  }
+
+  /* 小岛看到的：只从孩子自己可见的记录里找规律，不做判断、不做诊断，
+     也不用家长端的观察数据（那是给大人和医生的，不该回流成对孩子的评价）。 */
+  function renderInsights() {
+    var host = $('#insightList');
+    if (!host) return;
+    var returned = (S.records.returned ? 1 : 0) + (S.stats.rest || 0);
+    var started = (S.records.started ? 1 : 0) + (S.stats.step || 0);
+    var calmed = (S.records.said ? 1 : 0) + (S.stats.calm || 0) + (S.stats.breath || 0);
+    /* 只挑最有意义的一两件说，不做计数面板：次数是弱证据，语气比数字重要 */
+    var pool = [
+      { n: returned, ico: 'i-waves', bg: 'rgba(39,96,97,.14)', c: 'var(--teal)',
+        one: '你今天休息后又回来了', many: '你休息后回来过', d: '回来本身就是一种本事。' },
+      { n: started, ico: 'i-book', bg: 'var(--gold-pale)', c: 'var(--gold-deep)',
+        one: '你今天开始了第一小步', many: '你开始过', d: '开始比做完更难，你已经会了。' },
+      { n: calmed, ico: 'i-cloud', bg: 'var(--mist-pale)', c: 'var(--mist-deep)',
+        one: '你今天让脑袋安静下来了', many: '你让脑袋安静过', d: '不是靠忍，是靠找到方法。' }
+    ].filter(function (p) { return p.n > 0; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 2);
+
+    var lines = pool.map(function (p) {
+      return { ico: p.ico, bg: p.bg, c: p.c,
+        t: p.n === 1 ? p.one : p.many + ' ' + p.n + ' 次', d: p.d };
+    });
+    var best = bestDayOfWeek();
+    if (best) {
+      lines.push({ ico: 'i-sun', bg: 'var(--gold-pale)', c: 'var(--gold-deep)',
+        t: (best.name === '今天' ? '今天你做了 ' : '这周' + best.name + '你做了 ') + best.n + ' 件小事',
+        d: best.name === '今天' ? '今天好像更顺一点，可以记住它。' : '那天好像更顺一点，可以记住它。' });
+    }
+    if (!lines.length) {
+      host.innerHTML = '<p class="body-sm" style="color:var(--ink-3)">记录还很少。等再多做几件小事，小岛会试着说说它看到的样子。</p>';
+      return;
+    }
+    host.innerHTML = lines.slice(0, 3).map(function (l) {
+      return '<div class="mem-row">' +
+        '<span class="mem-dot" style="background:' + l.bg + ';color:' + l.c + '">' +
+        '<svg class="ic"><use href="#' + l.ico + '"/></svg></span>' +
+        '<span><span class="body-sm" style="font-weight:700">' + l.t + '</span>' +
+        '<span class="tiny-note" style="display:block;text-align:left;margin-top:1px">' + l.d + '</span></span></div>';
+    }).join('');
+  }
+  function bestDayOfWeek() {
+    var names = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    var best = null;
+    for (var i = 0; i < 7; i++) {
+      var d = new Date();
+      d.setDate(d.getDate() - i);
+      var key = todayKey(d);
+      var n = (i === 0) ? Object.keys(S.records || {}).length : ((S.history[key] && S.history[key].n) || 0);
+      if (n >= 2 && (!best || n > best.n)) best = { n: n, name: i === 0 ? '今天' : names[d.getDay()] };
+    }
+    return best;
   }
 
   function renderMem() {
@@ -323,6 +381,7 @@
     if (id === 'rest') resetRest();
     if (id === 'restclose') startWaves();
     if (id === 'clues') resetClues();   /* 每次进来都是干净的四步法 */
+    if (id === 'observe') renderObserve();
     /* 每次回到首页都重新决定建议：孩子选了身体状态、家长改了设置、
        时间变了，首页都必须是当下这一条，而不是启动时那条旧的 */
     if (id === 'home') renderHome();
@@ -582,6 +641,76 @@
       buildLib();
       applyStepTask(true);
       burstAt(customTaskBtn, 8);
+    });
+  }
+
+  /* ---------- 任务拆解器：大任务 → 3–4 个两分钟小步（纯模板，不做智能猜测） ---------- */
+  var SPLITS = {
+    essay:  { label: '写作文',   steps: ['先写 3 个想写的词', '写一句开头', '写两句中间的', '读一遍，改一个词'] },
+    review: { label: '复习一章', steps: ['翻到这一章', '读第一段', '圈出 2 个关键词', '合上书说一句'] },
+    bag:    { label: '整理书包', steps: ['把书包里的东西倒出来', '把书按大小叠好', '装回明天要用的那一格'] },
+    desk:   { label: '收拾桌面', steps: ['只清出一小块空的地方', '把不相干的推到一边', '把要用的放在手边'] }
+  };
+  var splitSteps = [];
+  function renderSplit(steps, fromWhat) {
+    var out = $('#splitOut');
+    var list = $('#splitList');
+    if (!out || !list) return;
+    if (!steps || !steps.length) { out.hidden = true; return; }
+    splitSteps = steps.slice(0, 5);
+    list.innerHTML = splitSteps.map(function (s, i) {
+      return '<div class="split-step">' +
+        '<span class="split-num">' + (i + 1) + '</span>' +
+        '<span class="st-t">' + s + '</span>' +
+        '<button class="split-go" data-split-i="' + i + '">就用这步</button></div>';
+    }).join('');
+    out.hidden = false;
+    if (fromWhat) toast('拆成了 ' + splitSteps.length + ' 小步');
+  }
+  function splitFromCustom(text) {
+    var parts = text.split(/[、，,。；;\s]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (parts.length >= 2) return parts.slice(0, 4);
+    return ['先拿出要用的东西', '只做第一小步', '停一下，看看做到哪了'];
+  }
+  var splitChips = $('#splitChips');
+  if (splitChips) {
+    splitChips.addEventListener('click', function (e) {
+      var chip = e.target.closest('.hchip');
+      if (!chip) return;
+      $$('#splitChips .hchip').forEach(function (c) { c.classList.remove('on'); });
+      chip.classList.add('on');
+      var tpl = SPLITS[chip.getAttribute('data-split')];
+      if (tpl) renderSplit(tpl.steps, tpl.label);
+    });
+  }
+  var splitBtn = $('#splitBtn');
+  if (splitBtn) {
+    splitBtn.addEventListener('click', function () {
+      var inp = $('#splitInput');
+      var v = (inp ? inp.value : '').trim();
+      if (!v) { toast('先写下一个大任务吧'); return; }
+      $$('#splitChips .hchip').forEach(function (c) { c.classList.remove('on'); });
+      renderSplit(splitFromCustom(v.slice(0, 30)), '这个任务');
+      burstAt(splitBtn, 8);
+    });
+  }
+  var splitListEl = $('#splitList');
+  if (splitListEl) {
+    splitListEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-split-i]');
+      if (!btn) return;
+      var i = parseInt(btn.getAttribute('data-split-i'), 10);
+      var step = splitSteps[i];
+      if (!step) return;
+      S.customTask = step.slice(0, 16);
+      S.step.task = -1;
+      saveRecords();
+      buildLib();
+      applyStepTask(false);
+      var vp = $('#viewport');
+      if (vp) vp.scrollTop = 0;
+      toast('现在只做这一步：' + S.customTask);
+      burstAt(btn, 10);
     });
   }
 
@@ -2042,6 +2171,214 @@
     });
   }
 
+  /* ---------- 观察与就医（家长端专用；孩子端任何页面都不读取 S.obs） ----------
+     设计依据：真实家长很难每天写日记，但能勾 5 个行为；医生真正需要的是
+     「持续时间 × 场景 × 功能影响」的家常版。所以这里只做两件事：
+     ① 一分钟记下今天；② 需要时把它们排成医生三分钟能读完的一页文字。 */
+  var OBS_ITEMS = [
+    { k: 'self',  t: '今天他自己打开了小岛',     n: '没有提醒、没有催' },
+    { k: 'done',  t: '完成了一件小事',           n: '多小都算' },
+    { k: 'melt',  t: '有过一阵情绪满了',         n: '比如超过 10 分钟' },
+    { k: 'back',  t: '被打断后，回到了原来的事', n: '中间停过也算' },
+    { k: 'stop',  t: '到点能停下来',             n: '休息结束没有争执' }
+  ];
+  var OBS_SCREEN = { s: '少于 15 分钟', m: '15–30 分钟', l: '超过 30 分钟' };
+  function obsToday() {
+    var key = todayKey();
+    if (!S.obs[key] || typeof S.obs[key] !== 'object') S.obs[key] = {};
+    return S.obs[key];
+  }
+  function obsPrune() {
+    var keys = Object.keys(S.obs).sort();
+    while (keys.length > 30) { delete S.obs[keys.shift()]; }
+  }
+  function obsAny(entry) {
+    if (!entry || typeof entry !== 'object') return false;
+    if (entry.screen) return true;
+    return OBS_ITEMS.some(function (it) { return !!entry[it.k]; });
+  }
+  function obsDateLabel(key) {
+    var p = String(key).split('-');
+    if (p.length !== 3) return key;
+    return parseInt(p[1], 10) + ' 月 ' + parseInt(p[2], 10) + ' 日';
+  }
+  function renderObserve() {
+    var rows = $('#obsRows');
+    if (rows) {
+      var cur = obsToday();
+      rows.innerHTML = OBS_ITEMS.map(function (it) {
+        return '<button class="check-row' + (cur[it.k] ? ' done' : '') + '" data-obs="' + it.k + '">' +
+          '<span class="check-dot cd-green"><svg class="ic"><use href="#i-check"/></svg></span>' +
+          '<span><span class="t">' + it.t + '</span>' +
+          '<span class="note" style="display:block">' + it.n + '</span></span></button>';
+      }).join('');
+    }
+    var dl = $('#obsDate');
+    if (dl) {
+      var d = new Date();
+      dl.textContent = (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+    }
+    var seg = obsToday().screen;
+    $$('#obsScreenSeg .seg').forEach(function (s) {
+      s.classList.toggle('on', s.getAttribute('data-screen') === seg);
+    });
+    var strip = $('#obsStrip');
+    if (strip) {
+      var names = ['日', '一', '二', '三', '四', '五', '六'];
+      var html = '';
+      for (var i = 6; i >= 0; i--) {
+        var dd = new Date();
+        dd.setDate(dd.getDate() - i);
+        var key = todayKey(dd);
+        var on = obsAny(S.obs[key]);
+        html += '<div class="day-cell' + (on ? ' on' : '') + (i === 0 ? ' today' : '') + '">' +
+          '<span class="day-dot"></span>' +
+          '<span class="day-name">' + (i === 0 ? '今天' : '周' + names[dd.getDay()]) + '</span></div>';
+      }
+      strip.innerHTML = html;
+    }
+    var note = $('#obsWeekNote');
+    if (note) {
+      var days = 0, meltDays = 0, backDays = 0;
+      for (var j = 6; j >= 0; j--) {
+        var dj = new Date();
+        dj.setDate(dj.getDate() - j);
+        var e = S.obs[todayKey(dj)];
+        if (obsAny(e)) {
+          days++;
+          if (e.melt) meltDays++;
+          if (e.back) backDays++;
+        }
+      }
+      var parts = [];
+      parts.push(days ? '这 7 天记了 ' + days + ' 天' : '这 7 天还没有记录');
+      if (meltDays) parts.push('「情绪满了」记到 ' + meltDays + ' 天');
+      if (backDays) parts.push('「打断后回到原来的事」' + backDays + ' 天');
+      note.textContent = parts.join('。') + '。';
+    }
+    var out = $('#obsOut');
+    if (out) out.hidden = true;
+  }
+  /* 给医生看的一页：只写事实与次数，不下结论、不打分 */
+  function buildDoctorPage() {
+    var now = new Date();
+    var start = new Date();
+    start.setDate(start.getDate() - 6);
+    var lines = [];
+    lines.push('安静成长岛 · 家庭观察记录');
+    lines.push('记录范围：' + obsDateLabel(todayKey(start)) + ' – ' + obsDateLabel(todayKey(now)));
+    var name = (S.name || '').trim();
+    lines.push('孩子：' + (name || '（未填写）') + '　年龄档：' +
+      ({ young: '8–10 岁', mid: '11–12 岁', teen: '13–15 岁' }[S.ageTier] || '未标注'));
+    lines.push('');
+    lines.push('一、App 里的使用（自动记录，不含题目、不含聊天内容）');
+    var usage = [];
+    var calmN = (S.stats.calm || 0) + (S.stats.breath || 0);
+    if (calmN) usage.push('安静练习 ' + calmN + ' 次');
+    if (S.stats.move) usage.push('身体放电 ' + S.stats.move + ' 次');
+    if (S.stats.step) usage.push('第一小步 ' + S.stats.step + ' 次');
+    if (S.stats.rest) usage.push('休息后回来 ' + S.stats.rest + ' 次');
+    lines.push(usage.length ? '· ' + usage.join(' · ') : '· 这 7 天没有使用记录');
+    lines.push('');
+    lines.push('二、家长观察（每天最多勾 5 项，来自真实生活场景）');
+    var dayRows = 0, meltDays = 0, backDays = 0;
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date();
+      d.setDate(d.getDate() - i);
+      var key = todayKey(d);
+      var e = S.obs[key];
+      if (!obsAny(e)) continue;
+      dayRows++;
+      var marks = OBS_ITEMS.filter(function (it) { return !!e[it.k]; })
+        .map(function (it) { return it.t.replace(/^今天/, ''); });
+      if (e.melt) meltDays++;
+      if (e.back) backDays++;
+      var line = obsDateLabel(key) + '：' + (marks.length ? marks.join('、') : '只记了使用时长');
+      if (e.screen) line += '　｜　当天用了' + OBS_SCREEN[e.screen];
+      lines.push('· ' + line);
+    }
+    if (!dayRows) lines.push('· 这 7 天没有家长观察记录');
+    lines.push('');
+    lines.push('三、这一周');
+    lines.push('· 有观察记录 ' + dayRows + ' 天' +
+      (meltDays ? '；「情绪满了」' + meltDays + ' 天' : '；没有记到「情绪满了」') +
+      (backDays ? '；「被打断后回到原来的事」' + backDays + ' 天' : ''));
+    lines.push('· 小岛已经陪孩子走过 ' + Math.max(1, S.daysVisited || 1) + ' 天');
+    lines.push('');
+    lines.push('四、关于这份记录');
+    lines.push('这不是诊断，也没有分数。它只是把日常里看到的样子整理成一页，');
+    lines.push('供就诊时参考；具体判断与建议请交给医生。');
+    return lines.join('\n');
+  }
+  var obsBuild = $('#obsBuild');
+  if (obsBuild) {
+    obsBuild.addEventListener('click', function () {
+      var out = $('#obsOut');
+      var txt = $('#obsOutText');
+      if (txt) txt.textContent = buildDoctorPage();
+      if (out) out.hidden = false;
+      toast('做好了，可以复制或下载');
+      burstAt(obsBuild, 10);
+    });
+  }
+  var obsCopy = $('#obsCopy');
+  if (obsCopy) {
+    obsCopy.addEventListener('click', function () {
+      var txt = buildDoctorPage();
+      var ok = function () { toast('已复制，可以直接贴给医生'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(ok, function () { toast('复制没成功，可以长按文字手动复制'); });
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); ok(); } catch (e) { toast('复制没成功，可以长按文字手动复制'); }
+        ta.remove();
+      }
+    });
+  }
+  var obsDownload = $('#obsDownload');
+  if (obsDownload) {
+    obsDownload.addEventListener('click', function () {
+      try {
+        var blob = new Blob([buildDoctorPage()], { type: 'text/plain;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '安静成长岛-观察记录-' + todayKey() + '.txt';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+        toast('文件已保存');
+      } catch (e) { toast('这次没保存成功，稍后再试'); }
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var row = e.target.closest('.check-row[data-obs]');
+    if (!row) return;
+    var k = row.getAttribute('data-obs');
+    var cur = obsToday();
+    if (cur[k]) delete cur[k];
+    else cur[k] = true;
+    obsPrune();
+    saveRecords();
+    renderObserve();
+    if (cur[k]) burstAt(row, 10);
+  });
+  $$('#obsScreenSeg .seg').forEach(function (seg) {
+    seg.addEventListener('click', function () {
+      var cur = obsToday();
+      var v = seg.getAttribute('data-screen');
+      if (cur.screen === v) delete cur.screen;
+      else cur.screen = v;
+      obsPrune();
+      saveRecords();
+      renderObserve();
+    });
+  });
+
   /* ---------- 数据导入：换手机时把导出的 JSON 拿回来 ---------- */
   function sanitizeStore(o) {
     var out = {};
@@ -2073,6 +2410,17 @@
     if (typeof o.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.day)) out.day = o.day;
     if (typeof o.days === 'number' && o.days > 0) out.days = Math.floor(o.days);
     if (typeof o.customTask === 'string') out.customTask = o.customTask.slice(0, 16);
+    if (o.obs && typeof o.obs === 'object') {
+      out.obs = {};
+      Object.keys(o.obs).sort().slice(-30).forEach(function (d) {
+        var e = o.obs[d];
+        if (!e || typeof e !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+        var keep = {};
+        OBS_ITEMS.forEach(function (it) { if (e[it.k]) keep[it.k] = true; });
+        if (OBS_SCREEN[e.screen]) keep.screen = e.screen;
+        if (Object.keys(keep).length) out.obs[d] = keep;
+      });
+    }
     if (typeof o.taskIdx === 'number' && o.taskIdx >= -1 && o.taskIdx <= 2) out.taskIdx = o.taskIdx;
     if (['cloud', 'spring', 'fire', 'battery', 'green', 'unknown'].indexOf(o.body) >= 0) out.body = o.body;
     if (typeof o.name === 'string') out.name = o.name.slice(0, 8);
@@ -2425,6 +2773,27 @@
       breath.running = true;
       breathTick();
       breathFinish();
+    }
+    if (d === 'docpage') {
+      var mk = function (back, o) {
+        var dd = new Date(); dd.setDate(dd.getDate() - back);
+        S.obs[todayKey(dd)] = o;
+      };
+      mk(0, { self: true, done: true, back: true, screen: 'm' });
+      mk(1, { done: true, melt: true, screen: 's' });
+      mk(2, { self: true, done: true, stop: true, screen: 's' });
+      mk(4, { done: true, back: true, screen: 'l' });
+      S.daysVisited = 9;
+      S.stats = { calm: 7, breath: 3, move: 5, step: 4, rest: 3, clues: 2 };
+      S.name = S.name || '小杉';
+      saveRecords();
+      goto('observe');
+      setTimeout(function () { var b = $('#obsBuild'); if (b) b.click(); }, 120);
+    }
+    if (d === 'split') {
+      goto('step');
+      var chip = $('#splitChips .hchip[data-split="essay"]');
+      if (chip) chip.click();
     }
     if (d === 'records') {
       ['started', 'said', 'paused', 'returned'].forEach(function (k) { S.records[k] = true; });

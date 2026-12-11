@@ -506,6 +506,25 @@
               </div>
             </div>
 
+            <div class="card" id="splitCard">
+              <div class="eyebrow" style="margin-bottom:10px">大任务拆成小步 · 一次只做一截</div>
+              <div class="hint-chips" id="splitChips">
+                <button class="hchip" data-split="essay">写作文</button>
+                <button class="hchip" data-split="review">复习一章</button>
+                <button class="hchip" data-split="bag">整理书包</button>
+                <button class="hchip" data-split="desk">收拾桌面</button>
+              </div>
+              <div class="custom-task-row">
+                <input class="custom-task-input" id="splitInput" maxlength="20" placeholder="或者写下一个大任务…" aria-label="写下一个大任务">
+                <button class="btn btn-ghost custom-task-btn" id="splitBtn">拆开</button>
+              </div>
+              <div id="splitOut" hidden>
+                <div class="eyebrow" style="margin:14px 0 2px">只做第一步就好</div>
+                <div id="splitList"></div>
+                <p class="tiny-note" style="text-align:left;margin-top:8px">点任意一步，就把它变成「现在的小步」。做完一截就可以停。</p>
+              </div>
+            </div>
+
             <!-- 作业急救在正式版里必须有小步页这个入口（否则只能从原型导航栏进，等于不存在） -->
             <button class="link-btn" data-goto="clues" style="opacity:.75;margin-top:-4px">作业卡住了？去急救</button>
 
@@ -674,6 +693,12 @@
               <p class="tiny-note" id="daysNote" style="text-align:left;margin-top:4px"></p>
             </div>
 
+            <div class="card insight-card">
+              <div class="eyebrow" style="margin-bottom:2px">小岛看到的</div>
+              <div id="insightList"></div>
+              <p class="tiny-note" style="text-align:left;margin-top:8px">只看你自己的记录，不做评价。</p>
+            </div>
+
             <div class="sec-label">陪伴收藏 · 小岛记得的温柔 <span>只收「我做到了」</span></div>
             <div class="collect-strip" id="collectStrip">
               <div class="ccard" data-col="calm">
@@ -807,6 +832,17 @@
             <div class="card autonomy-card" id="autonomyCard" hidden>
               <b>自主模式 · 13–15 岁</b>
               <p>这个年龄最怕被安排。下面的设置会变成「默认值」，孩子可以自己调整；你保留观察摘要，其余交给 TA。</p>
+            </div>
+
+            <div class="card observe-entry">
+              <div class="ob-top">
+                <span class="ob-ic"><svg class="ic"><use href="#i-pulse"/></svg></span>
+                <div>
+                  <b>观察与就医</b>
+                  <p>每天勾 5 项，一分钟。需要时生成「给医生看的一页」。</p>
+                </div>
+              </div>
+              <button class="btn btn-ghost" data-goto="observe" style="min-height:44px;font-size:13.5px;margin-top:12px">开始记录</button>
             </div>
 
             <div class="card" style="padding-top:6px;padding-bottom:6px">
@@ -946,8 +982,60 @@
 
             <div class="card">
               <div class="eyebrow" style="margin-bottom:6px">关于</div>
-              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">1.3.0</span></p>
+              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">2.0.0</span></p>
               <p class="tiny-note" style="text-align:left;margin-top:10px">不比较 · 不催促 · 不打分 · 纯本地运行</p>
+            </div>
+
+            <div class="flex-sp"></div>
+            <button class="btn btn-green" data-goto="parent">回到家长小门</button>
+          </div>
+        </section>
+
+        <!-- ============ 13 观察与就医（家长端） ============ -->
+        <section class="screen" id="scr-observe" data-name="观察与就医">
+          <div class="content">
+            <div class="pagehead">
+              <div class="ph-row start">
+                <button class="back-btn" data-goto="parent" aria-label="返回家长小门"><svg class="ic"><use href="#i-chevleft"/></svg></button>
+                <span class="chip chip-teal"><svg class="ic"><use href="#i-pulse"/></svg>观察与就医</span>
+              </div>
+              <h1 class="h1">记下这周的样子</h1>
+              <p class="sub">一分钟就好。只记你看到的行为，判断留给医生。</p>
+            </div>
+
+            <div class="card">
+              <div class="eyebrow" style="margin-bottom:2px">今天 · <span id="obsDate">今天</span></div>
+              <div id="obsRows"></div>
+              <div class="eyebrow" style="margin:14px 0 8px">今天用了多久小岛</div>
+              <div class="seg-group" id="obsScreenSeg">
+                <button class="seg" data-screen="s">少于 15 分钟</button>
+                <button class="seg" data-screen="m">15–30 分钟</button>
+                <button class="seg" data-screen="l">超过 30 分钟</button>
+              </div>
+            </div>
+
+            <div class="sec-label">这 7 天 <span>有记录的日子</span></div>
+            <div class="card day-card">
+              <div class="day-strip" id="obsStrip"></div>
+              <p class="tiny-note" id="obsWeekNote" style="text-align:left;margin-top:10px"></p>
+            </div>
+
+            <div class="card">
+              <div class="eyebrow" style="margin-bottom:4px">给医生看的一页</div>
+              <p class="body-sm">把使用情况和你勾的观察，合成一页文字。不发图片、不上传、不诊断。</p>
+              <button class="btn btn-green" id="obsBuild" style="margin-top:12px">生成这一页</button>
+              <div id="obsOut" hidden>
+                <pre class="doctor-out" id="obsOutText"></pre>
+                <div class="btn-stack" style="margin-top:10px">
+                  <button class="btn btn-ghost" id="obsCopy" style="min-height:44px;font-size:13.5px">复制文字</button>
+                  <button class="btn btn-ghost" id="obsDownload" style="min-height:44px;font-size:13.5px">下载成文件</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="background:linear-gradient(150deg,#F0E6C8,#E9DCB8);border-color:rgba(201,156,75,.25)">
+              <div class="eyebrow" style="color:#7A5C2E;margin-bottom:6px">边界</div>
+              <p class="body-sm" style="color:#7A6B4A">这不是诊断，也不打分。医生问起时把这一页递过去就好；平时不用给孩子看。如果孩子情绪非常激烈、长时间低落或出现危险行为，请先找身边的大人。</p>
             </div>
 
             <div class="flex-sp"></div>

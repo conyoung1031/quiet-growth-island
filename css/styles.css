@@ -1367,3 +1367,55 @@ body.quiet .card{box-shadow:none;border-color:var(--hair-soft)}
 #treeArt .tree-sprout[data-stage="2"]{transform:scale(1.06)}
 #treeArt .tree-sprout[data-stage="3"]{transform:scale(1.16)}
 #treeArt .tree-sprout[data-stage="4"]{transform:scale(1.26)}
+
+/* ===================== v2.0：观察与就医 / 任务拆解 / 模式洞察 ===================== */
+/* 家长端入口卡（放在家长小门里，视觉弱于儿童端主按钮） */
+.observe-entry{padding:16px 18px}
+.ob-top{display:flex;gap:12px;align-items:flex-start}
+.ob-ic{
+  width:36px;height:36px;border-radius:12px;flex:none;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--mist-pale);color:var(--mist-deep);
+}
+.ob-top b{font-size:14px;color:var(--ink);display:block}
+.ob-top p{font-size:12px;color:var(--ink-2);margin-top:2px;line-height:1.55}
+
+/* 观察行：复用 .check-row 的骨架，只把留白收紧一点 */
+#obsRows .check-row{padding:11px 0}
+#obsRows .check-row .t{font-size:13.5px}
+#obsScreenSeg{margin-top:2px}
+#obsScreenSeg .seg{flex:1;min-width:0;padding:0 6px;font-size:12px}
+#obsScreenSeg .seg.on{background:var(--teal);color:#F2F5EC}
+
+/* 给医生看的一页：等宽不换行会溢出，用 pre-wrap */
+.doctor-out{
+  white-space:pre-wrap;word-break:break-word;
+  font-family:var(--font-body);font-size:12.5px;line-height:1.95;
+  color:var(--ink-2);background:var(--card-2);
+  border:1px dashed var(--hair);border-radius:var(--r-sm);
+  padding:14px 16px;margin:14px 0 0;max-height:none;
+}
+
+/* 任务拆解结果 */
+.split-step{
+  display:flex;align-items:center;gap:11px;
+  padding:11px 0;border-bottom:1px dashed var(--hair-soft);
+}
+.split-step:last-child{border-bottom:0}
+.split-num{
+  width:24px;height:24px;border-radius:50%;flex:none;
+  background:var(--gold-pale);color:var(--gold-deep);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:700;
+}
+.split-step .st-t{flex:1;font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.45}
+.split-go{
+  flex:none;font-size:12px;font-weight:700;color:var(--green);
+  background:var(--sage-pale);border-radius:999px;padding:7px 12px;
+  min-height:34px;transition:.15s;
+}
+.split-go:active{transform:scale(.95)}
+
+/* 模式洞察：沿用 mem-row 的骨架，标题更实 */
+.insight-card #insightList .mem-row{padding:9px 0}
+.insight-card #insightList .mem-row:first-child{padding-top:6px}
