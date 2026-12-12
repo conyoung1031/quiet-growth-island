@@ -2711,6 +2711,19 @@
     if (sb) sb.textContent = 'w' + window.innerWidth + '×' + window.innerHeight + ' dpr' + window.devicePixelRatio;
   }
   if (params.get('bare') === '1') document.body.classList.add('bare');
+  if (params.get('rail') === '1') document.body.classList.add('show-rail');
+
+  /* 桌面/平板：按窗口高度缩放整台设备，避免出现「预览页」的滚动条 */
+  function fitDevice() {
+    var fit = 1;
+    var b = document.body.classList;
+    if (window.innerWidth > 520 && !b.contains('bare') && !b.contains('flat') && !b.contains('native')) {
+      fit = Math.max(0.62, Math.min(1, (window.innerHeight - 112) / 864));
+    }
+    document.documentElement.style.setProperty('--fit', fit.toFixed(3));
+  }
+  fitDevice();
+  window.addEventListener('resize', fitDevice);
   if (params.get('flat') === '1') {
     document.body.classList.add('flat');
     var vp = $('#viewport');

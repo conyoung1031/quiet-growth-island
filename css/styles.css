@@ -81,6 +81,7 @@ input{font-family:inherit;color:inherit}
     linear-gradient(160deg,#EFE8D9,#E7DEC9);
 }
 .rail{
+  display:none; /* 默认不出现：这是一个 App，不是带说明书的设计稿 */
   width:264px;flex:none;
   background:var(--card);
   border:1px solid var(--hair-soft);
@@ -113,6 +114,10 @@ input{font-family:inherit;color:inherit}
   background:var(--card-2);border:1px dashed var(--hair);
   font-size:11px;line-height:1.7;color:var(--ink-3);
 }
+
+/* 内部评审用（?rail=1）：才出现屏幕导航栏 */
+body.show-rail .stage{gap:48px}
+body.show-rail .rail{display:block}
 
 /* ===================== 设备框架 ===================== */
 .device{flex:none}
@@ -746,6 +751,15 @@ body.bare .toast{display:none}
   .device{margin:0 auto;width:100%;max-width:520px}
   .device-screen{width:100%;height:100vh;height:100dvh;outline:none;border-radius:0;box-shadow:none}
   .viewport{inset:44px 0 0 0;top:44px}
+}
+
+@media (min-width:521px){
+  /* 桌面/平板：整台「手机」按窗口高度缩放，永远完整可见，像在用一台设备 */
+  body:not(.bare):not(.flat):not(.native) .device{
+    transform:scale(var(--fit,1));
+    transform-origin:center center;
+  }
+  body:not(.bare):not(.flat):not(.native) .stage{padding:32px}
 }
 
 @media (min-width:1100px){
