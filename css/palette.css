@@ -103,9 +103,7 @@ body{background:var(--paper-deep)}
     linear-gradient(160deg,#F1EBDE,#E9E1CE);
 }
 .device-screen{
-  background:
-    radial-gradient(rgba(47,61,54,.035) 1px, transparent 1.3px) 0 0/24px 24px,
-    var(--paper);
+  background:var(--paper);
 }
 
 /* ---------- 一天中的光线：晚上自动变暖变暗一点 ---------- */
@@ -115,9 +113,7 @@ body[data-daypart="evening"]{
   --card-2:#F6EFE2;
 }
 body[data-daypart="evening"] .device-screen{
-  background:
-    radial-gradient(rgba(47,61,54,.04) 1px, transparent 1.3px) 0 0/24px 24px,
-    linear-gradient(180deg,#F4EDDF,#EFE5D3);
+  background:linear-gradient(180deg,#F4EDDF,#EFE5D3);
 }
 body[data-daypart="night"]{
   --paper:#EDE6D8;
@@ -126,9 +122,7 @@ body[data-daypart="night"]{
   --ink:#2B3831;
 }
 body[data-daypart="night"] .device-screen{
-  background:
-    radial-gradient(rgba(47,61,54,.045) 1px, transparent 1.3px) 0 0/24px 24px,
-    linear-gradient(180deg,#EFE7D7,#E8DECB);
+  background:linear-gradient(180deg,#EFE7D7,#E8DECB);
 }
 
 /* 高对比度系统偏好：把墨色再压深，照顾低视力 */

@@ -124,7 +124,8 @@
     radial-gradient(70px 34px at 46% 66%,rgba(255,255,255,.10),transparent 70%);
   animation:waterDrift 16s ease-in-out infinite alternate;
 }
-.card-dark-green > *,.card-dark-teal > *{position:relative;z-index:1}
+.card-dark-green > *:not(.corner-speak),.card-dark-teal > *:not(.corner-speak){position:relative;z-index:1}
+.card-dark-green > .corner-speak,.card-dark-teal > .corner-speak{position:absolute;z-index:2}
 @keyframes waterDrift{
   from{transform:translate3d(-12px,-4px,0) scale(1.02)}
   to{transform:translate3d(14px,6px,0) scale(1.06)}
@@ -151,7 +152,7 @@
   animation:slowSpin 28s linear infinite;
 }
 @keyframes slowSpin{to{transform:rotate(360deg)}}
-#scr-breath .content > *{position:relative;z-index:1}
+#scr-breath .content > *:not(.island-pet){position:relative;z-index:1}
 #scr-breath .content::before{
   content:"";position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.5;
   background:

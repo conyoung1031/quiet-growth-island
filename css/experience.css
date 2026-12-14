@@ -1,0 +1,202 @@
+/* =============================================================
+   安静成长岛 · 体验设计层 v2.1
+   让“岛屿小路”成为视觉主线，并统一 14 个流程页的阅读层级。
+   低刺激来自克制的动效与留白，不靠缩小文字和弱化对比。
+   ============================================================= */
+
+:root{
+  --ink:#293A32;
+  --ink-2:#516359;
+  --ink-3:#657168;
+  --paper:#F7F2E8;
+  --paper-deep:#EEE7D9;
+  --card:#FFFCF5;
+  --card-2:#F7F1E5;
+  --hair:rgba(41,58,50,.14);
+  --hair-soft:rgba(41,58,50,.085);
+  --green:#456E5E;
+  --green-deep:#355848;
+  --sage-pale:#E1EBDD;
+  --shadow-card:0 12px 30px rgba(48,65,53,.075),0 2px 5px rgba(48,65,53,.04);
+  --shadow-btn:0 9px 20px rgba(53,88,72,.21);
+}
+
+body{background:var(--paper-deep);font-size:15px;line-height:1.65}
+.stage{
+  background:radial-gradient(ellipse at 50% 0%,#F5F0E6 0%,#EDE5D6 60%,#E8DFCE 100%);
+}
+.device-screen{
+  background:radial-gradient(ellipse at 18% -8%,rgba(255,255,255,.76),transparent 37%),linear-gradient(180deg,#F8F3E9 0%,var(--paper) 46%,#F5EFE3 100%);
+}
+.device-screen::after{opacity:.022}
+.content{padding-top:16px}
+.h1{font-size:30px;line-height:1.24;letter-spacing:-.018em}
+.sub{font-size:14px;line-height:1.68;color:var(--ink-2)}
+.pagehead{margin:8px 2px 22px}
+.pagehead .h1{margin-top:1px}
+.chip{min-height:32px;height:auto;padding:5px 12px;font-size:12px;letter-spacing:.015em}
+.chip .ic{width:15px;height:15px}
+.card{
+  border:1px solid rgba(67,83,67,.095);
+  border-radius:27px;
+  background:linear-gradient(155deg,rgba(255,253,247,.98),rgba(250,246,236,.98));
+  box-shadow:0 16px 36px rgba(57,69,55,.075),0 3px 8px rgba(57,69,55,.035),inset 0 1px 0 rgba(255,255,255,.78);
+}
+.card-dark-green,.card-dark-teal{
+  background:linear-gradient(145deg,#537969,#3F6253);
+}
+.card-dark-teal{background:linear-gradient(145deg,#3E7772,#285B58)}
+.card-dark-green .h2,.card-dark-teal .h2{color:#FBF7EA}
+.card-dark-green .body-sm,.card-dark-teal .body-sm{color:#E0E8DD}
+.btn{
+  min-height:58px;border-radius:20px;font-size:16px;font-weight:700;
+  letter-spacing:.015em;box-shadow:none;
+}
+.btn-green{background:linear-gradient(135deg,#507866,#3D6554);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 10px 20px rgba(53,88,72,.19)}
+.btn-teal{background:linear-gradient(135deg,#3D7773,#2A5E5A)}
+.btn-orange{background:linear-gradient(135deg,#E5B18E,#CF9069);color:#34271F}
+.link-btn{min-height:42px;padding:10px 4px;font-size:13px;color:var(--ink-2);text-decoration-color:rgba(81,99,89,.4)}
+.achip,.schip,.hchip{min-height:38px;height:auto;padding-top:7px;padding-bottom:7px;font-size:13px}
+
+/* 今日首页：场景先说话，步骤沿着画面中的小路出现。 */
+.home-content{padding:10px 18px 112px}
+.home-head{margin:3px 2px 12px}
+.home-topline{min-height:29px}
+.home-brand{font-size:12px;letter-spacing:.015em;color:var(--green-deep)}
+.home-brand .ic{width:18px;height:18px;padding:4px;border-radius:50%;background:var(--sage-pale)}
+#homeTimeLabel{padding:4px 10px;border-radius:999px;background:rgba(255,253,246,.72);font-size:11.5px;color:var(--ink-2);letter-spacing:.015em}
+.home-head .h1{font-size:29px;line-height:1.25;margin-top:9px}
+.home-userline{font-size:13px;color:var(--ink-2);margin-top:3px}
+#scr-home .sos-row{margin:0 2px 4px;gap:8px}
+#scr-home .sos-chip,#scr-home .quiet-chip{height:38px;padding-inline:13px;border-radius:14px;font-size:12.5px;box-shadow:none}
+#scr-home .sos-chip{background:linear-gradient(130deg,#F7E5DE,#F2DAD1);border-color:rgba(171,95,70,.13);color:#854C3C}
+#scr-home .quiet-chip{background:rgba(255,253,247,.8);border-color:var(--hair-soft);color:var(--ink-2)}
+.home-path{min-height:350px;margin:0 -18px;overflow:hidden}
+.home-path-art{z-index:-2;object-position:center 49%;filter:saturate(.94) contrast(.985)}
+.home-path::before{
+  content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(248,244,234,.22) 0%,rgba(248,244,234,0) 32%,rgba(248,244,234,.12) 72%,rgba(248,244,234,.32) 100%);
+}
+.home-path-content{min-height:350px;padding:17px 22px 13px;justify-content:space-between}
+.home-path-intro{
+  position:relative;max-width:245px;font-size:19px;line-height:1.47;letter-spacing:.01em;
+  color:#30443A;text-shadow:0 1px 0 rgba(255,253,246,.98),0 3px 14px rgba(255,253,246,.72);
+}
+.home-path-intro::before{content:"今天的小路";display:block;margin-bottom:5px;font:700 10px/1.2 var(--font-body);letter-spacing:.13em;color:var(--green);text-shadow:none}
+.home-route-main{
+  position:relative;z-index:0;margin-top:auto;margin-left:82px;margin-bottom:14px;
+  padding:9px 0 7px;background:transparent;border-radius:0;
+}
+.home-route-main::before{
+  content:"";position:absolute;z-index:-1;inset:-13px -18px -10px -20px;pointer-events:none;
+  background:radial-gradient(ellipse at 55% 48%,rgba(255,251,239,.9) 0%,rgba(255,251,239,.67) 48%,rgba(255,251,239,0) 100%);
+  filter:blur(9px);opacity:.9;
+}
+.home-route-heading{gap:8px;min-height:34px}
+.path-stage{min-height:27px;padding:0 11px;background:#3F6857;color:#FFFDF6;font-size:11.5px;letter-spacing:.02em;box-shadow:0 3px 8px rgba(41,64,49,.12)}
+.path-separator{display:none}
+.path-current-label{font-size:12.5px;color:#34483D;font-weight:700;text-shadow:0 1px 5px rgba(255,253,246,.85)}
+.home-route-heading .speak-btn{width:36px;height:36px;margin-left:auto;background:rgba(255,253,246,.88);border:1px solid rgba(53,76,58,.08);box-shadow:0 5px 12px rgba(56,71,57,.08)}
+.home-route-heading .speak-btn .ic{width:16px;height:16px}
+.home-route-main .h2{font-family:var(--font-display);font-size:26px;line-height:1.27;margin:7px 0 6px;color:#283D32;text-shadow:0 1px 0 rgba(255,253,246,.98),0 3px 12px rgba(255,253,246,.8)}
+.home-route-main .body-sm{max-width:290px;font-size:13.5px;line-height:1.56;color:#455B4E;text-shadow:0 1px 0 rgba(255,253,246,.94),0 2px 8px rgba(255,253,246,.76)}
+.home-route-meta{gap:9px;margin-top:10px}
+.home-why{padding:1px 0 1px 8px;border-radius:0;border-left:2px solid rgba(69,110,94,.55);background:none;color:#43594C;font-size:11px}
+.home-time{padding:3px 9px;border-radius:999px;background:rgba(255,253,246,.78);color:#355848;font-size:11.5px}
+.home-route-next{min-height:38px;margin-left:82px;padding:0 0 0 13px;border-left:1px dashed rgba(53,88,72,.55);gap:10px}
+.home-route-next .path-stage{min-height:24px;background:rgba(255,253,246,.76);color:#506359;box-shadow:none;font-size:10.5px}
+.home-next-title{font-size:16.5px;color:#354A3F;text-shadow:0 1px 0 rgba(255,253,246,.92)}
+.home-actions{margin-top:0}
+.home-primary{position:relative;min-height:60px;border-radius:21px;font-size:16px;letter-spacing:.025em}
+.home-primary::after{content:"→";position:absolute;right:23px;font-size:20px;font-weight:400;opacity:.83}
+.home-soft-link{min-height:42px;margin-top:3px;font-size:12.5px}
+.home-memory{margin-top:7px;padding-top:11px;border-top:1px solid rgba(41,58,50,.12)}
+.home-memory-head{font-size:12px;color:#40554A}
+.home-memory-head button{font-size:12px;color:var(--green-deep)}
+.home-memory .mem-row{padding:6px 0;gap:9px}
+.home-memory .mem-dot{width:23px;height:23px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55)}
+.home-memory .body-sm{font-size:12px;line-height:1.5}
+.home-parent-link{min-height:27px;font-size:11px}
+
+/* 身体小门：用更大的图形入口和清楚的描述降低选择负担。 */
+.pagehead .sub{max-width:330px;margin-top:9px}
+.body-grid{gap:12px}
+.bcard{
+  position:relative;isolation:isolate;overflow:hidden;min-height:170px;padding:19px 16px 51px;
+  border:1px solid rgba(255,255,255,.63);border-radius:25px;
+  box-shadow:0 11px 22px rgba(55,66,52,.075),inset 0 1px 0 rgba(255,255,255,.45);
+}
+.bcard::before{content:"";position:absolute;z-index:-1;width:88px;height:88px;right:-28px;top:-30px;border-radius:50%;background:rgba(255,255,255,.25)}
+.bcard > *{position:relative;z-index:1}
+.bcard .bcard-ic{width:50px;height:50px;border-radius:18px;margin-bottom:11px;background:rgba(255,253,247,.68);box-shadow:inset 0 1px 0 rgba(255,255,255,.78)}
+.bcard .bcard-ic .ic{width:28px;height:28px}
+.bcard .bcard-name{font-size:17px;line-height:1.35;letter-spacing:.005em}
+.bcard .bcard-desc{font-size:12.5px;line-height:1.4;margin-top:3px;color:#4C5C51}
+.bcard .bcard-go{left:16px;right:12px;bottom:13px;padding-top:7px;border-top:1px solid rgba(47,61,54,.1);font-size:10.5px;line-height:1.3;letter-spacing:.01em}
+.bcard-wide{min-height:88px;padding:14px 15px;border-radius:23px}
+.bcard-wide .bcard-ic{width:46px;height:46px;margin:0}
+.bcard-wide .bcard-ic .ic{width:25px;height:25px}
+.bcard-wide .bcard-name{font-size:16px}
+.bcard-wide .bcard-desc{font-size:12px}
+.bcard-wide .bcard-go{border:0;margin:0;padding:0;font-size:10.5px;line-height:1.35;text-align:right}
+.bcard.sel{border:2px solid var(--green-deep);box-shadow:0 0 0 3px rgba(69,110,94,.13),0 12px 24px rgba(55,66,52,.1)}
+.charge-card{padding:17px 18px;border-radius:23px}
+.charge-card .eyebrow{font-size:13px;letter-spacing:.01em}
+.charge-card .achip{background:rgba(255,253,247,.86);border-color:rgba(47,61,54,.11);box-shadow:none}
+
+/* 全部行动页：内容更容易扫读，触控区域保持舒适。 */
+.sense-card{padding:26px 22px 24px}
+.sense-card .h2{font-size:24px;line-height:1.35}
+.sense-card .body-sm{font-size:14px;line-height:1.72}
+.sense-circle{width:154px;height:154px}
+.sense-num{font-size:64px}
+.move-hero{width:160px;height:160px}
+.move-core{width:92px;height:92px}
+.next-up{border:1px solid rgba(47,61,54,.09);background:linear-gradient(145deg,#F8F3E8,#F2EBDD);font-size:13px}
+.back-btn{width:40px;height:40px;border-radius:15px;background:rgba(255,253,247,.85);border:1px solid var(--hair-soft)}
+.speak-btn{width:38px;height:38px;border:1px solid var(--hair-soft);background:rgba(255,253,247,.86)}
+
+/* 底栏是稳定的岛屿导航，不与页面主任务抢视觉。 */
+.tabbar{
+  height:88px;padding:8px 15px 24px;
+  background:rgba(249,246,237,.94);border-top:1px solid rgba(41,58,50,.09);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+}
+.tab-ind{top:8px;height:48px;border-radius:18px;background:#E5ECDF}
+.tab{gap:2px;font-size:11.5px;letter-spacing:.01em;color:#69756B}
+.tab .ic{width:22px;height:22px}
+.tab.active{color:var(--green-deep);font-weight:700}
+.tab-dot{display:none}
+.tab.active .ic{filter:drop-shadow(0 2px 2px rgba(53,88,72,.12))}
+
+/* 较短手机与极窄屏：不压小字号，优先减少装饰高度。 */
+@media (max-height:780px){
+  .home-path,.home-path-content{min-height:320px}
+  .home-path-intro{font-size:18px}
+  .home-route-main .h2{font-size:24px}
+  .home-memory{margin-top:3px}
+}
+@media (max-width:370px){
+  .home-content{padding-left:14px;padding-right:14px}
+  .home-path{margin-left:-14px;margin-right:-14px}
+  .home-path-content{padding-left:18px;padding-right:18px}
+  .home-route-main,.home-route-next{margin-left:70px}
+  .bcard{min-height:164px;padding-left:14px;padding-right:13px}
+  .bcard .bcard-go{left:14px}
+  .bcard-wide{min-height:82px}
+}
+
+body.quiet .home-path::before{display:none}
+body.quiet #scr-home .home-route-main::before{display:none}
+body.quiet .tabbar{background:rgba(249,246,237,.98)}
+
+@media (prefers-reduced-motion:reduce){
+  .bcard,.btn,.tab,.card{transition:none!important}
+}
+
+/* =============================================================
+   v2.3：给右上角小岛让位 + 「再帮我一下」提示区
+   ============================================================= */
+.content.has-pet > .pagehead .h1{padding-right:96px}
+.hint-bubble p{margin:0}
+#restAlts .tile.sel{border-color:var(--green);box-shadow:0 0 0 3px rgba(69,110,94,.12),0 10px 22px rgba(70,82,62,.07),inset 0 1px 0 rgba(255,255,255,.6)}

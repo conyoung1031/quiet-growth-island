@@ -8,14 +8,16 @@
      同时后台去网络取一份新副本，下次访问就是最新的（stale-while-revalidate）。
    · 缓存版本随内容变化而递增；activate 时清掉旧版本缓存。
 */
-var CACHE = 'qgi-v12';
+var CACHE = 'qgi-v19';
 var ASSETS = [
   './',
   './index.html',
   './css/styles.css',
   './css/palette.css',
   './css/fx.css',
+  './css/experience.css',
   './js/app.js',
+  './assets/home-island-path.webp',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'

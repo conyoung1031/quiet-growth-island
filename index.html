@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>安静成长岛</title>
-<meta name="theme-color" content="#F6F1E6">
+<meta name="theme-color" content="#F7F2E8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/palette.css">
 <link rel="stylesheet" href="css/fx.css">
+<link rel="stylesheet" href="css/experience.css">
 </head>
 <body data-screen="welcome">
 
@@ -155,11 +156,15 @@
 
         <!-- ============ 02 今日首页 ============ -->
         <section class="screen" id="scr-home" data-name="今日首页">
-          <div class="content">
+          <div class="content home-content">
             <div class="home-head">
-              <div>
-                <div id="homeTimeLabel" style="font-size:12px;color:var(--ink-3);font-weight:600;letter-spacing:.08em;margin-bottom:4px">周三 · 放学后</div>
-                <h1 class="h1" id="homeName">我的今日岛</h1>
+              <div class="home-heading">
+                <div class="home-topline">
+                  <span class="home-brand"><svg class="ic"><use href="#i-island"/></svg>安静成长岛</span>
+                  <div id="homeTimeLabel">周三 · 放学后</div>
+                </div>
+                <h1 class="h1 home-greeting-title">你好，欢迎回到小岛</h1>
+                <p class="home-userline" id="homeName">我的今日岛</p>
               </div>
             </div>
 
@@ -172,67 +177,56 @@
               </button>
             </div>
 
-            <div class="anchor-strip" id="anchorStrip">
-              <svg class="ic"><use href="#i-leaf"/></svg>
-              <span>现在 · <b id="anchorNow">先安静一下</b></span>
-              <span class="next">接下来 · 休息 <span id="anchorRest">5</span> 分</span>
-            </div>
-
-            <div class="card main-card">
-              <div class="eyebrow-row">
-                <div class="eyebrow" id="homeEyebrow">现在只做一件事</div>
-                <button class="speak-btn" id="speakHome" aria-label="朗读这张卡"><svg class="ic"><use href="#i-sound"/></svg></button>
+            <section class="home-path" id="homePath" aria-label="小岛今天的路线">
+              <img class="home-path-art" src="assets/home-island-path.webp" alt="" width="1254" height="1254" decoding="async" />
+              <div class="home-path-content">
+                <div class="home-path-intro">沿着小岛慢慢走，<br />从现在这一小步开始。</div>
+                <div class="home-route-main">
+                  <div class="home-route-heading">
+                    <span class="path-stage">现在</span>
+                    <span class="path-separator">·</span>
+                    <span class="path-current-label" id="homePathNow">先安静一下</span>
+                    <button class="speak-btn" id="speakHome" aria-label="朗读现在这一步"><svg class="ic"><use href="#i-sound"/></svg></button>
+                  </div>
+                  <h2 class="h2" id="homeTitle">先让脑袋安静一下</h2>
+                  <p class="body-sm" id="homeDesc">不用想后面。跟着贝壳找 5 个看到的东西，完成就算回来了一点点。</p>
+                  <div class="home-route-meta">
+                    <span class="home-why" id="homeWhy">按现在的时间安排</span>
+                    <span class="home-time" id="homeTime">约 2 分钟</span>
+                  </div>
+                </div>
+                <div class="home-route-next">
+                  <span class="path-stage">接下来</span>
+                  <span class="home-next-title" id="homeNextTitle">做一小步</span>
+                </div>
               </div>
-              <h2 class="h2" id="homeTitle">先让脑袋安静一下</h2>
-              <p class="body-sm" id="homeDesc">不用想后面。跟着贝壳找 5 个看到的东西，完成就算回来了一点点。</p>
-              <div class="why-tag" id="homeWhy">按现在的时间安排</div>
-              <div class="meta-row">
-                <div class="dots dots-sage"><span class="dot on"></span><span class="dot"></span><span class="dot"></span></div>
-                <span class="time" id="homeTime">约 2 分钟</span>
+            </section>
+
+            <div class="home-actions">
+              <button class="btn btn-green home-primary" id="homeBtn">我准备好了</button>
+              <button class="link-btn home-soft-link" id="restLink">现在不想做这一步？先待一会儿</button>
+              <div class="distract-card" id="breatheCard" hidden>
+                <div class="h3">那就先什么也不做。</div>
+                <p>跟着泡泡慢慢呼吸，想动了再说。小岛哪儿也不去。</p>
+                <div class="breathe-dot"></div>
+                <button class="btn btn-ghost" id="breatheBack" style="min-height:44px;font-size:14px">回到小岛</button>
               </div>
-              <button class="btn btn-green" id="homeBtn">我准备好了</button>
             </div>
 
-            <div class="gap"></div>
-            <div class="tiles">
-              <button class="tile" data-goto="body">
-                <span class="tile-ic ti-mist"><svg class="ic"><use href="#i-cloud"/></svg></span>身体状态
-              </button>
-              <button class="tile" data-goto="step">
-                <span class="tile-ic ti-gold"><svg class="ic"><use href="#i-lighthouse"/></svg></span>做小步
-              </button>
-              <button class="tile" data-goto="rest">
-                <span class="tile-ic ti-sage"><svg class="ic"><use href="#i-waves"/></svg></span><span id="homeRestTileText">休息 5 分</span>
-              </button>
-            </div>
-
-            <button class="link-btn" id="restLink">现在都不想做？小岛陪你待一会儿</button>
-            <div class="distract-card" id="breatheCard" hidden>
-              <div class="h3">那就先什么也不做。</div>
-              <p>跟着泡泡慢慢呼吸，想动了再说。小岛哪儿也不去。</p>
-              <div class="breathe-dot"></div>
-              <button class="btn btn-ghost" id="breatheBack" style="min-height:44px;font-size:14px">回到小岛</button>
-            </div>
-
-            <div class="card mem-card">
-              <div class="mem-head">
-                <b>小岛轻轻记得</b>
-                <button data-goto="growth">成长树 →</button>
+            <div class="home-memory">
+              <div class="home-memory-head">
+                <span>小岛轻轻记得</span>
+                <button data-goto="growth">看看成长树 <span aria-hidden="true">→</span></button>
               </div>
               <div id="memList">
                 <div class="mem-row">
                   <span class="mem-dot" style="background:var(--sage-pale);color:var(--green)"><svg class="ic"><use href="#i-check"/></svg></span>
-                  <span class="body-sm" style="font-weight:600">今天你停下来喝了水</span>
-                </div>
-                <div class="mem-row">
-                  <span class="mem-dot" style="background:var(--gold-pale);color:var(--gold-deep)"><svg class="ic"><use href="#i-sun"/></svg></span>
-                  <span class="body-sm" style="font-weight:600">下一步：拿出数学本</span>
+                  <span class="body-sm" style="font-weight:600">今天还没有记录，从一件小事开始就好</span>
                 </div>
               </div>
+              <!-- 家长小门不放进孩子的 tab 栏：这里需要按住后才能进入。 -->
+              <button class="link-btn home-parent-link" data-goto="parent">家长小门</button>
             </div>
-
-            <!-- 家长小门不放进孩子的 tab 栏：孩子的导航里不该摆一扇「大人门」 -->
-            <button class="link-btn" data-goto="parent" style="opacity:.45;margin-top:8px">家长小门</button>
           </div>
         </section>
 
@@ -366,7 +360,7 @@
               <button class="speak-btn corner-speak" id="speakBreath" aria-label="朗读这一步"><svg class="ic"><use href="#i-sound"/></svg></button>
               <div id="breathPlay">
                 <div class="breath-bubble out" id="breathBubble"></div>
-                <div class="breath-phase" id="breathPhase">准备好了吗</div>
+                <div class="breath-phase" id="breathPhase" aria-live="polite">准备好了吗</div>
                 <p class="body-sm">跟着泡泡：吸气 4 秒，呼气 4 秒。</p>
                 <div class="wavesteps" id="breathDots">
                   <span class="wdot"></span><span class="wdot"></span><span class="wdot"></span>
@@ -763,11 +757,12 @@
         <section class="screen" id="scr-clues" data-name="作业急救">
           <div class="content">
             <div class="pagehead">
-              <div class="ph-row">
+              <div class="ph-row start">
+                <button class="back-btn" data-goto="step" aria-label="返回小步"><svg class="ic"><use href="#i-chevleft"/></svg></button>
                 <span class="chip chip-teal"><svg class="ic"><use href="#i-searchcheck"/></svg>支线 · 作业急救</span>
               </div>
-              <h1 class="h1">卡住了？先选一个</h1>
-              <p class="sub">不用说是哪一科，也不用把题拍给我。选一个最像现在的，小岛给你三件能马上做的事。</p>
+              <h1 class="h1">卡住了？</h1>
+              <p class="sub">先选一个最像现在的，小岛给你三件能马上做的事。不用说是哪一科，也不用把题拍给我。</p>
             </div>
 
             <div class="card">
@@ -803,6 +798,18 @@
                 <span><span class="ct">查一查</span><span class="cd" style="display:block">看单位和问题是不是对上。</span></span>
                 <span class="cchk"><svg class="ic"><use href="#i-check"/></svg></span>
               </div>
+            </div>
+
+            <div class="card" id="clueMoreCard" style="padding-top:14px;padding-bottom:14px">
+              <div class="eyebrow" style="margin-bottom:8px">卡住了？再帮我一下 · 不给答案</div>
+              <div class="hint-chips" id="clueMoreChips">
+                <button class="hchip" data-more="draw">画图提示</button>
+                <button class="hchip" data-more="like">类似小题</button>
+                <button class="hchip" data-more="next">下一小步</button>
+                <button class="hchip" data-more="wrong">错因提醒</button>
+              </div>
+              <div class="hint-bubble" id="clueMoreText" hidden></div>
+              <p class="tiny-note" style="text-align:left;margin-top:8px">小岛不会直接说答案，但会陪你找线索。</p>
             </div>
 
             <div class="flex-sp"></div>
@@ -973,6 +980,7 @@
                 <button class="btn btn-ghost" id="privacyClear" style="min-height:46px;font-size:14px;color:#A65F4B">清除所有数据</button>
               </div>
               <p class="tiny-note" style="text-align:left;margin-top:10px">换手机时：先在旧手机「导出我的数据」，再在新手机「从文件恢复数据」。</p>
+              <p class="tiny-note" style="text-align:left;margin-top:4px">想把小岛当 App 用：在手机浏览器里选「添加到主屏幕」，或安装 Android 版 APK。</p>
             </div>
 
             <div class="card" style="background:linear-gradient(150deg,#F0E6C8,#E9DCB8);border-color:rgba(201,156,75,.25)">
@@ -982,7 +990,7 @@
 
             <div class="card">
               <div class="eyebrow" style="margin-bottom:6px">关于</div>
-              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">2.0.0</span></p>
+              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">2.3.0</span></p>
               <p class="tiny-note" style="text-align:left;margin-top:10px">不比较 · 不催促 · 不打分 · 纯本地运行</p>
             </div>
 
@@ -1054,7 +1062,7 @@
         <button class="tab" data-goto="growth"><svg class="ic"><use href="#i-tree"/></svg>小树<i class="tab-dot"></i></button>
       </nav>
 
-      <div class="toast" id="toast"><svg class="ic"><use href="#i-check"/></svg><span id="toastText">小岛记下了</span></div>
+      <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"><svg class="ic"><use href="#i-check"/></svg><span id="toastText">小岛记下了</span></div>
 
       <!-- 家长小门门禁：按住 2 秒 -->
       <div class="gate" id="parentGate" hidden>

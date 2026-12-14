@@ -9,6 +9,11 @@
 
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  function escapeHTML(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
 
   /* ---------- 屏幕注册 ---------- */
   var SCREENS = [
@@ -49,10 +54,15 @@
     praise: '',
     sessionDone: 0,
     bodyPick: null,
+    pendingBody: null,
+    resumeScreen: null,
+    lastCompletedAction: null,
     calm: { i: 0, done: false },
+    breath: { running: false, done: false, t: 0 },
     move: { running: false, sec: 0, done: false },
-    step: { running: false, sec: 0, done: false, task: 0 },
-    rest: { running: false, pct: 0 },
+    step: { running: false, sec: 0, done: false, task: 0, chips: [] },
+    rest: { running: false, pct: 0, title: '听一段慢慢海浪' },
+    restclose: { checks: [] },
     declinedOnce: false,
     lastBody: null,
     curSug: null,
@@ -63,7 +73,7 @@
   /* ---------- 存档版本 + 每日翻篇 ----------
      成长记录是"今天"的事：跨天打开时把昨天的归档进 history，今天从零开始。
      不清零的话，孩子用完第一天，所有勾和收藏就永远亮着，第二天毫无变化。 */
-  var STORE_VERSION = 3;
+  var STORE_VERSION = 5;
   function todayKey(d) {
     d = d || new Date();
     var m = d.getMonth() + 1, dd = d.getDate();
@@ -83,6 +93,7 @@
     }
     S.records = {};
     S.sessionDone = 0;
+    S.lastCompletedAction = null;
     S.day = today;
     S.daysVisited = (S.daysVisited || 0) + 1; /* 累计天数：只会增加，不会因为断档而清零 */
     return true;
@@ -125,7 +136,21 @@
       }
       if (typeof raw.customTask === 'string') S.customTask = raw.customTask.trim().slice(0, 16);
       if (typeof raw.taskIdx === 'number' && raw.taskIdx >= -1 && raw.taskIdx <= 2) S.step.task = raw.taskIdx;
+      var progress = raw.progress && typeof raw.progress === 'object' ? raw.progress : {};
+      if (progress.calm && typeof progress.calm.i === 'number') S.calm.i = Math.max(0, Math.min(4, Math.floor(progress.calm.i)));
+      if (progress.breath && typeof progress.breath.t === 'number') S.breath.t = Math.max(0, Math.min(24, progress.breath.t));
+      if (progress.move && typeof progress.move.sec === 'number') S.move.sec = Math.max(0, Math.min(60, progress.move.sec));
+      if (progress.move && typeof progress.move.action === 'number') S.moveActionIdx = Math.max(0, Math.min(3, Math.floor(progress.move.action)));
+      if (progress.step && typeof progress.step.sec === 'number') S.step.sec = Math.max(0, Math.min(120, progress.step.sec));
+      if (progress.step && Array.isArray(progress.step.chips)) S.step.chips = progress.step.chips.slice(0, 3).map(Boolean);
+      if (progress.rest && typeof progress.rest.pct === 'number') S.rest.pct = Math.max(0, Math.min(99, progress.rest.pct));
+      if (progress.rest && typeof progress.rest.title === 'string') S.rest.title = progress.rest.title.slice(0, 32);
+      if (progress.restclose && Array.isArray(progress.restclose.checks)) S.restclose.checks = progress.restclose.checks.slice(0, 3).map(Boolean);
       if (raw.body) S.lastBody = raw.body;
+      if (['cloud', 'spring', 'fire', 'battery', 'green'].indexOf(raw.pendingBody) >= 0) S.pendingBody = raw.pendingBody;
+      if (['calm', 'breath', 'move', 'step', 'rest', 'restclose'].indexOf(raw.resumeScreen) >= 0) S.resumeScreen = raw.resumeScreen;
+      if (['calm', 'breath', 'move', 'step', 'rest', 'clues'].indexOf(raw.lastCompletedAction) >= 0) S.lastCompletedAction = raw.lastCompletedAction;
+      if (typeof raw.sessionDone === 'number' && raw.sessionDone >= 0) S.sessionDone = Math.min(3, raw.sessionDone);
       if (raw.name) S.name = raw.name;
       if (raw.tier && ['young', 'mid', 'teen'].indexOf(raw.tier) >= 0) { S.ageTier = raw.tier; S.ageTierChosen = true; }
       /* 家长设置：老版本存档没有这些字段时保持默认，不报错 */
@@ -156,9 +181,27 @@
         r: S.records, c: S.collected, stats: S.stats, history: S.history, obs: S.obs, day: S.day, days: S.daysVisited,
         customTask: S.customTask, taskIdx: S.step.task,
         body: S.lastBody, name: S.name, tier: S.ageTier,
-        settings: S.settings, praise: S.praise
+        pendingBody: S.pendingBody, resumeScreen: S.resumeScreen,
+        lastCompletedAction: S.lastCompletedAction, sessionDone: S.sessionDone,
+        settings: S.settings, praise: S.praise,
+        progress: {
+          calm: { i: S.calm.i },
+          breath: { t: S.breath.t },
+          move: { sec: S.move.sec, action: S.moveActionIdx },
+          step: { sec: S.step.sec, chips: S.step.chips },
+          rest: { pct: S.rest.pct, title: S.rest.title },
+          restclose: { checks: S.restclose.checks }
+        }
       }));
     } catch (e) {}
+  }
+  var lastProgressWrite = 0;
+  function saveProgressMaybe() {
+    var now = Date.now();
+    if (now - lastProgressWrite >= 1000) {
+      lastProgressWrite = now;
+      saveRecords();
+    }
   }
   function bumpStat(kind, colKey) {
     if (S.stats[kind] != null) S.stats[kind]++;
@@ -176,10 +219,7 @@
     saveRecords();
     renderGrowth();
     renderMem();
-    if (isNew) {
-      S.sessionDone++;
-      renderHome(); /* 会话收尾机制：完成 3 件事后，首页节奏带会温和劝停 */
-    }
+    if (isNew) renderHome();
     if (!silent && !MUTE) toast('小岛记下了：' + RECS[key].text);
   }
   function toggleRecord(key) {
@@ -353,12 +393,26 @@
   var gateUnlocked = false;
   var gateTimer = null;
   var gateTarget = 'parent';
+  var RESUMABLE_SCREENS = { calm: true, breath: true, move: true, step: true, rest: true, restclose: true };
   function goto(id) {
     if (!SCREENS.some(function (s) { return s.id === id; })) id = 'welcome';
+    var from = document.body.getAttribute('data-screen') || '';
+    var resumeExisting = id === S.resumeScreen;
     if (id !== 'parent') gateUnlocked = false;
     if (id === 'parent' && !gateUnlocked && !NO_GATE) { openGate('parent'); return; }
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     stopAll();
+    if (from && from !== id && RESUMABLE_SCREENS[from]) {
+      if (from === 'breath') breath.running = false;
+      if (from === 'move') S.move.running = false;
+      if (from === 'step') S.step.running = false;
+      if (from === 'rest') { S.rest.running = false; stopNature(); }
+      saveRecords();
+    }
+    if (RESUMABLE_SCREENS[id]) {
+      S.resumeScreen = id;
+      saveRecords();
+    }
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     stopNature();
     document.body.setAttribute('data-screen', id);
     $$('.screen').forEach(function (sec) {
@@ -373,13 +427,13 @@
     var vp = $('#viewport');
     if (vp) vp.scrollTop = 0;
 
-    if (id === 'calm') resetCalm();
-    if (id === 'breath') resetBreath();
+    if (id === 'calm') resetCalm(resumeExisting);
+    if (id === 'breath') resetBreath(resumeExisting);
     if (id === 'welcome') applyWelcome();
-    if (id === 'move') resetMove();
-    if (id === 'step') resetStep();
-    if (id === 'rest') resetRest();
-    if (id === 'restclose') startWaves();
+    if (id === 'move') resetMove(resumeExisting);
+    if (id === 'step') resetStep(resumeExisting);
+    if (id === 'rest') resetRest(resumeExisting);
+    if (id === 'restclose') { resetRestClose(); startWaves(); }
     if (id === 'clues') resetClues();   /* 每次进来都是干净的四步法 */
     if (id === 'observe') renderObserve();
     /* 每次回到首页都重新决定建议：孩子选了身体状态、家长改了设置、
@@ -462,13 +516,38 @@
     idle:      { label: '待一会儿',     title: '那就待一会儿',   desc: '什么都不用做。跟着泡泡呼吸，想动了再说。',                       time: '不着急',   goto: '_breatheCard', btn: '陪我待一会儿' },
     doneToday: { label: '今天已经够啦', title: '今天已经够啦',   desc: '小岛也要休息啦。明天它还在这儿等你。',                           time: '今天到此',  goto: '_bye',  btn: '明天见' }
   };
+  var RESUME_SUGGESTIONS = {
+    calm:   { id: 'observe', label: '安顿一下', title: '回到刚才的观察', desc: '从刚才停下的地方继续。找到下一个东西就好。', time: '不着急', btn: '继续刚才的观察' },
+    breath: { id: 'breath', label: '贝壳呼吸', title: '回到贝壳这边', desc: '做一半也没关系。可以继续，也可以重新开始。', time: '不着急', btn: '继续呼吸' },
+    move:   { id: 'move', label: '动一动', title: '接着动一小会儿', desc: '从舒服的动作开始，想停下时随时可以停。', time: '不着急', btn: '继续动一动' },
+    step:   { id: 'step', label: '做一小步', title: '接着刚才那一小步', desc: '刚才选的任务还在这里。重新开始也可以，想停也可以。', time: '不着急', btn: '继续这一小步' },
+    rest:   { id: 'waves', label: '休息一下', title: '接着休息一会儿', desc: '可以重新听一段，也可以直接回到小岛。', time: '按自己的节奏', btn: '继续休息' },
+    restclose: { id: 'waves', label: '休息收尾', title: '把休息轻轻收好', desc: '喝一口水，伸一下手。然后回到你想做的那一步。', time: '慢慢来', btn: '继续收尾' }
+  };
+  var FOLLOWUP_SUGGESTION = { calm: 'step', breath: 'step', move: 'step', step: 'waves', rest: 'step', clues: 'waves' };
+  var NEXT_PATH_LABEL = {
+    observe: '做一小步', breath: '做一小步', move: '做一小步',
+    step: '休息一下', waves: '把休息轻轻收好', forest: '把休息轻轻收好',
+    idle: '等你想好了再说', doneToday: '明天再来'
+  };
+  function completePathAction(id) {
+    S.sessionDone = Math.min(3, (S.sessionDone || 0) + 1);
+    S.lastCompletedAction = id;
+    S.pendingBody = null;
+    S.resumeScreen = null;
+    S.declinedOnce = false;
+    saveRecords();
+  }
   function decideSuggestion() {
     if (S.sessionDone >= 3) return { id: 'doneToday', why: '小岛陪你收尾' };
     if (S.declinedOnce)     return { id: 'idle',      why: '你说想歇一会儿' };
-    var bodyMap = { cloud: 'observe', fire: 'breath', spring: 'move', battery: 'waves', green: 'step', unknown: 'idle' };
-    if (S.lastBody && bodyMap[S.lastBody]) return { id: bodyMap[S.lastBody], why: '跟着你选的身体状态' };
+    var bodyMap = { cloud: 'observe', fire: 'breath', spring: 'move', battery: 'waves', green: 'step' };
+    if (S.pendingBody && bodyMap[S.pendingBody]) return { id: bodyMap[S.pendingBody], why: '跟着你选的身体状态' };
     var h = S.qaHour != null ? S.qaHour : new Date().getHours();
     if (h >= 20 || h < 6) return { id: 'waves', why: '现在晚了，安排轻一点的' };   /* 睡前安全线：夜间只推轻内容 */
+    if (S.lastCompletedAction && FOLLOWUP_SUGGESTION[S.lastCompletedAction]) {
+      return { id: FOLLOWUP_SUGGESTION[S.lastCompletedAction], why: '沿着刚才这一步' };
+    }
     if (h >= 18 && h < 20) return { id: 'step', why: '按现在的时间安排' };         /* 作业前 */
     var mode = PARENT_MODES[S.settings.suggest] || PARENT_MODES[0];
     if (mode.mode !== 'auto') return { id: mode.mode, why: '家长今天预设的' };
@@ -488,35 +567,27 @@
   function renderHome() {
     var tl = $('#homeTimeLabel');
     if (tl) tl.textContent = currentDayLabel();
-    var rt = $('#homeRestTileText');
-    if (rt) rt.textContent = '休息 ' + S.settings.rest + ' 分';
     var d = decideSuggestion();
-    var m = SUGGESTIONS[d.id];
+    var resuming = !!(S.resumeScreen && S.sessionDone < 3 && RESUME_SUGGESTIONS[S.resumeScreen]);
+    var m = resuming ? Object.assign({}, SUGGESTIONS[RESUME_SUGGESTIONS[S.resumeScreen].id], RESUME_SUGGESTIONS[S.resumeScreen]) : SUGGESTIONS[d.id];
+    if (resuming) d = { id: RESUME_SUGGESTIONS[S.resumeScreen].id, why: '刚才走到这里了' };
     S.curSug = d.id;
-    S.homeAction = m.goto;
-    $('#homeEyebrow').textContent = d.id === 'doneToday' ? '小岛轻轻说' : '现在只做一件事';
-    $('#homeWhy').textContent = d.why;
-    $('#homeTitle').textContent = d.id === 'waves'
+    S.homeAction = resuming ? S.resumeScreen : m.goto;
+    $('#homePathNow').textContent = m.label;
+    $('#homeWhy').textContent = resuming ? '这一步还在这里等你' : d.why;
+    $('#homeTitle').textContent = d.id === 'waves' && !resuming
       ? '可以休息 ' + S.settings.rest + ' 分钟'   /* 分钟数跟着家长设置走，别和设置打架 */
       : m.title;
     $('#homeDesc').textContent = m.desc;
-    $('#homeTime').textContent = d.id === 'waves'
+    $('#homeTime').textContent = d.id === 'waves' && !resuming
       ? '约 ' + S.settings.rest + ' 分钟'
       : m.time;
     $('#homeBtn').textContent = m.btn;
-    $('#restLink').hidden = (d.id === 'idle');
-    if (d.id !== 'idle') $('#breatheCard').hidden = true;
-    var anchor = $('#anchorStrip');
-    if (anchor) {
-      if (d.id === 'doneToday') {
-        anchor.innerHTML = '<svg class="ic"><use href="#i-heart"/></svg>' +
-          '<span>小岛轻轻说：<b>今天已经做得很够啦，去玩一会儿吧。</b></span>';
-      } else {
-        anchor.innerHTML = '<svg class="ic"><use href="#i-leaf"/></svg>' +
-          '<span>现在 · <b>' + m.label + '</b></span>' +
-          '<span class="next">接下来 · 休息 ' + S.settings.rest + ' 分</span>';
-      }
-    }
+    $('#homeNextTitle').textContent = resuming && S.resumeScreen === 'restclose'
+      ? '回到你想做的那一步'
+      : (NEXT_PATH_LABEL[d.id] || '按自己的节奏');
+    $('#restLink').hidden = (d.id === 'idle' || d.id === 'doneToday');
+    $('#breatheCard').hidden = true;
     /* 休息收尾页的提示也同步当前选中的小步任务 */
     var closeSub = document.querySelector('#scr-restclose .card .center .body-sm');
     if (closeSub) {
@@ -534,6 +605,9 @@
       return;
     }
     if (g === '_bye') { toast('明天见 🌿'); return; }
+    S.pendingBody = null;
+    S.lastCompletedAction = null;
+    saveRecords();
     goto(g);
     if (S.curSug === 'forest') { /* 森林风预设：进入休息页后切换内容 */
       $('#restTitle').textContent = '听一阵森林风';
@@ -597,7 +671,7 @@
     if (S.customTask) {
       html = '<button class="lcard' + (S.step.task === -1 ? ' sel' : '') + '" data-task="-1">' +
         '<span class="ltag">我自己定的</span>' +
-        '<b>' + S.customTask + '</b><span>只做这一小步就好</span></button>' + html;
+        '<b>' + escapeHTML(S.customTask) + '</b><span>只做这一小步就好</span></button>' + html;
     }
     $('#libStrip').innerHTML = html;
     var inp = $('#customTaskInput');
@@ -610,12 +684,15 @@
     $('#stepChips').innerHTML = t.chips.map(function (c) {
       return '<button class="schip"><span class="sdot"></span>' + c + '</button>';
     }).join('');
+    $$('#stepChips .schip').forEach(function (chip, i) { chip.classList.toggle('done', !!S.step.chips[i]); });
     $$('#libStrip .lcard').forEach(function (c) {
       c.classList.toggle('sel', parseInt(c.getAttribute('data-task'), 10) === S.step.task);
     });
     if (!S.step.running && !S.step.done) {
       var btn = $('#stepBtn');
-      if (btn) btn.textContent = S.step.task === -1 && S.customTask ? '我先开始：' + S.customTask : '我先' + t.short;
+      if (btn) btn.textContent = S.step.sec > 0
+        ? '继续这一小步'
+        : (S.step.task === -1 && S.customTask ? '我先开始：' + S.customTask : '我先' + t.short);
     }
     renderMem();
     if (fromUser) toast('换好了：' + t.short);
@@ -625,6 +702,10 @@
     if (!card) return;
     var i = parseInt(card.getAttribute('data-task'), 10);
     if (i === S.step.task) return;
+    stop('step');
+    S.step.running = false;
+    S.step.sec = 0;
+    S.step.chips = [];
     S.step.task = i;
     saveRecords();
     applyStepTask(true);
@@ -635,6 +716,10 @@
       var inp = $('#customTaskInput');
       var v = (inp ? inp.value : '').trim().slice(0, 16);
       if (!v) { toast('先写下你想做的一小步吧'); return; }
+      stop('step');
+      S.step.running = false;
+      S.step.sec = 0;
+      S.step.chips = [];
       S.customTask = v;
       S.step.task = -1;
       saveRecords();
@@ -661,7 +746,7 @@
     list.innerHTML = splitSteps.map(function (s, i) {
       return '<div class="split-step">' +
         '<span class="split-num">' + (i + 1) + '</span>' +
-        '<span class="st-t">' + s + '</span>' +
+        '<span class="st-t">' + escapeHTML(s) + '</span>' +
         '<button class="split-go" data-split-i="' + i + '">就用这步</button></div>';
     }).join('');
     out.hidden = false;
@@ -703,6 +788,10 @@
       var step = splitSteps[i];
       if (!step) return;
       S.customTask = step.slice(0, 16);
+      stop('step');
+      S.step.running = false;
+      S.step.sec = 0;
+      S.step.chips = [];
       S.step.task = -1;
       saveRecords();
       buildLib();
@@ -782,9 +871,10 @@
   $('#bodyBtn').addEventListener('click', function () {
     var pick = S.bodyPick || 'cloud';
     var m = BODY_MAP[pick];
-    S.lastBody = pick;           /* 记住身体状态：首页建议会跟着它走 */
-    record('said', true);        /* 孩子表达了现在的身体感受 → 点亮「我说出来了」 */
+    S.lastBody = pick;           /* 留下最近一次身体感受，供孩子主动点读与成长文案使用 */
+    S.pendingBody = pick === 'unknown' ? null : pick; /* 这次选择只影响下一步，不会整天重复推同一建议 */
     saveRecords();
+    record('said', true);        /* 孩子表达了现在的身体感受 → 点亮「我说出来了」 */
     if (m.goto === '_stay') {
       /* 说不清：不追问、不给建议，先陪着 */
       goto('home');
@@ -797,18 +887,37 @@
   });
 
   /* ---------- 贝壳呼吸（3 次，吸 4 秒呼 4 秒，随时可停） ---------- */
-  var breath = { running: false, done: false, t: 0 };
-  function resetBreath() {
+  var breath = S.breath;
+  function renderBreathProgress() {
+    var t = Math.max(0, Math.min(24, breath.t));
+    var L = breathCycleLen();
+    var cycle = Math.floor(t / L);
+    var ph = t % L;
+    var inSeg = 4;
+    var outSeg = L - inSeg;
+    var b = $('#breathBubble');
+    b.classList.toggle('in', ph < inSeg && t > 0);
+    b.classList.toggle('out', ph >= inSeg || t === 0);
+    $('#breathPhase').textContent = t === 0 ? '准备好了吗' : (ph < inSeg ? '吸气 ' + inSeg + ' 秒…' : '呼气 ' + outSeg + ' 秒…');
+    $$('#breathDots .wdot').forEach(function (d, i) { d.classList.toggle('on', i < cycle); });
+    $('#breathBtn').textContent = t > 0 ? '继续呼吸' : '开始呼吸';
+  }
+  function resetBreath(resume) {
     stop('breath');
-    breath = { running: false, done: false, t: 0 };
+    if (!resume) { breath.running = false; breath.done = false; breath.t = 0; }
+    breath.running = false;
     $('#breathPlay').hidden = false;
     $('#breathDone').hidden = true;
+    $('#breathDone .h2').textContent = '呼吸完了';
+    $('#breathDone .body-sm').textContent = '3 次呼吸做完。心跳会慢一点，火气也会退一点。';
+    $('#breathDone .next-up b').textContent = '接下来可以';
+    $('#breathDone .next-up').lastChild.textContent = '回到第一小步，或者去休息，都可以。';
     var b = $('#breathBubble');
     b.classList.remove('in');
     b.classList.add('out');
     $('#breathPhase').textContent = '准备好了吗';
     $$('#breathDots .wdot').forEach(function (d) { d.classList.remove('on'); });
-    $('#breathBtn').textContent = '开始呼吸';
+    renderBreathProgress();
   }
   function breathCycleLen() { 
     if (S.ageTier === 'teen') return 10; /* 少年档：吸 4 呼 6 */
@@ -816,6 +925,7 @@
     return 8; 
   }
   function breathTick() {
+    var prevSecond = Math.floor(breath.t);
     breath.t += 0.1 * ACCEL;
     var L = breathCycleLen();
     var cycle = Math.floor(breath.t / L);
@@ -837,22 +947,30 @@
     $$('#breathDots .wdot').forEach(function (d, i) {
       d.classList.toggle('on', i < cycle);
     });
-    if (cycle >= 3) breathFinish();
+    if (Math.floor(breath.t) !== prevSecond) saveProgressMaybe();
+    if (cycle >= 3) breathFinish(true);
   }
-  function breathFinish() {
+  function breathFinish(completed) {
     stop('breath');
     breath.running = false;
     breath.done = true;
     $('#breathPlay').hidden = true;
     $('#breathDone').hidden = false;
+    if (!completed) {
+      $('#breathDone .h2').textContent = '停在这里也好';
+      $('#breathDone .body-sm').textContent = '已经慢慢吸过几口气了。想继续时可以再开始，停在这里也算完成。';
+      $('#breathDone .next-up b').textContent = '接下来你可以';
+      $('#breathDone .next-up').lastChild.textContent = '回到小岛，做一小步，或者先休息。';
+    }
     $('#breathBtn').textContent = '回到小岛';
     magicDone($('#breathBtn'), doneWord('breath'));
+    completePathAction('breath');
     bumpStat('breath', 'calm');
     record('paused');
   }
   $('#breathBtn').addEventListener('click', function () {
     if (breath.done) { goto('home'); return; }
-    if (breath.running) { breathFinish(); return; }
+    if (breath.running) { breathFinish(false); return; }
     breath.running = true;
     $('#breathBtn').textContent = '我停一下，也好';
     every('breath', 100, breathTick);
@@ -867,16 +985,22 @@
     { n: 2, t: '闻 2 个味道', d: '闻不到也没关系，想一想也算数。' },
     { n: 1, t: '喝 1 口慢慢的气', d: '慢慢吸，慢慢呼，像给小船装上帆。' }
   ];
-  function resetCalm() {
-    S.calm = { i: 0, done: false };
+  function resetCalm(resume) {
+    if (!resume) S.calm = { i: 0, done: false };
     $('#calmPlay').hidden = false;
     $('#calmDone').hidden = true;
-    $$('#calmStones .stone').forEach(function (s) { s.classList.remove('on'); });
-    applySense(0);
+    $$('#calmStones .stone').forEach(function (s, i) { s.classList.toggle('on', i < S.calm.i); });
+    applySense(Math.min(4, S.calm.i));
     var btn = $('#calmBtn');
     btn.textContent = '我找到一个了';
     btn.removeAttribute('data-goto');
     $('#calmSkip').hidden = false;
+    if (S.calm.done) {
+      $('#calmPlay').hidden = true;
+      $('#calmDone').hidden = false;
+      $('#calmSkip').hidden = true;
+      btn.textContent = '回到小岛';
+    }
   }
   function applySense(i) {
     var s = SENSES[i];
@@ -900,6 +1024,7 @@
     burstAt(stones[S.calm.i], 4);
     softTone([392, 440, 493.88, 523.25, 587.33][S.calm.i] || 523.25, 0.25, 0.024);
     S.calm.i++;
+    saveRecords();
     if (S.calm.i >= 5) {
       S.calm.done = true;
       $('#calmPlay').hidden = true;
@@ -912,6 +1037,7 @@
       var btn = $('#calmBtn');
       btn.textContent = '回到小岛';
       magicDone(btn, doneWord('calm'));
+      completePathAction('calm');
       bumpStat('calm', 'calm');
       record('paused');
       return;
@@ -933,31 +1059,38 @@
     $$('#moveChips .achip').forEach(function (c, k) { c.classList.toggle('on', k === i); });
     $('#moveTitle').textContent = ACTIONS[i].t;
     $('#moveDesc').textContent = ACTIONS[i].d;
+    saveRecords();
   }
   $$('#moveChips .achip').forEach(function (chip) {
     chip.addEventListener('click', function () {
       setMoveAction(parseInt(chip.getAttribute('data-action'), 10));
     });
   });
-  function resetMove() {
-    S.move = { running: false, sec: 0, done: false };
+  function resetMove(resume) {
+    if (!resume) S.move = { running: false, sec: 0, done: false };
+    S.move.running = false;
     stop('move');
     $('#moveCard').hidden = false;
     $('#moveDone').hidden = true;
     $('#moveHero').classList.remove('pulse');
-    $('#moveRing').style.strokeDashoffset = RING_C;
-    $('#moveSec').textContent = '0 秒';
+    var T = moveTargetSec();
+    S.move.sec = Math.min(S.move.sec, T);
+    $('#moveRing').style.strokeDashoffset = RING_C * (1 - S.move.sec / T);
+    $('#moveSec').textContent = Math.floor(S.move.sec) + ' 秒';
     var btn = $('#moveBtn');
-    btn.textContent = '开始动一动';
+    btn.textContent = S.move.sec > 0 ? '继续动一动' : '开始动一动';
     $('#moveHome').hidden = true;
+    setMoveAction(S.moveActionIdx || 0);
   }
   function moveTargetSec() { return S.ageTier === 'teen' ? 60 : 30; } /* 少年档 1 分钟，其余 30 秒 */
   function moveTick() {
     var T = moveTargetSec();
+    var prevSecond = Math.floor(S.move.sec);
     S.move.sec += 0.25 * ACCEL;
     if (S.move.sec >= T) { S.move.sec = T; moveFinish(); return; }
     $('#moveSec').textContent = Math.floor(S.move.sec) + ' 秒';
     $('#moveRing').style.strokeDashoffset = RING_C * (1 - S.move.sec / T);
+    if (Math.floor(S.move.sec) !== prevSecond) saveProgressMaybe();
   }
   function moveFinish() {
     stop('move');
@@ -972,6 +1105,7 @@
     var btn = $('#moveBtn');
     btn.textContent = '回到小岛';
     magicDone(btn, doneWord('move'));
+    completePathAction('move');
     bumpStat('move', 'move');
     record('paused');
   }
@@ -988,15 +1122,17 @@
   });
 
   /* ---------- 小步启动 ---------- */
-  function resetStep() {
-    S.step = { running: false, sec: 0, done: false, task: typeof S.step.task === 'number' ? S.step.task : 0 };
+  function resetStep(resume) {
+    if (!resume) S.step = { running: false, sec: 0, done: false, task: typeof S.step.task === 'number' ? S.step.task : 0, chips: [] };
+    S.step.running = false;
+    if (!Array.isArray(S.step.chips)) S.step.chips = [];
     stop('step');
     $('#stepPlay').hidden = false;
     $('#stepDone').hidden = true;
     $('#distractCard').hidden = true;
     $('#stepDistract').hidden = false;
-    $('#stepRing').style.strokeDashoffset = RING_C;
-    $('#stepSec').textContent = '慢慢来';
+    $('#stepRing').style.strokeDashoffset = RING_C * (1 - S.step.sec / 120);
+    $('#stepSec').textContent = S.step.sec > 0 ? Math.floor(S.step.sec / 60) + ':' + String(Math.floor(S.step.sec % 60)).padStart(2, '0') : '慢慢来';
     applyStepTask(false);
     $('#stepHome').hidden = true;
   }
@@ -1005,14 +1141,19 @@
     var chip = e.target.closest('.schip');
     if (!chip) return;
     chip.classList.add('done');
+    var chipIndex = $$('#stepChips .schip').indexOf(chip);
+    S.step.chips[chipIndex] = true;
+    saveRecords();
     if ($$('#stepChips .schip.done').length === 3 && !S.records.tried) record('tried');
   });
   function stepTick() {
+    var prevSecond = Math.floor(S.step.sec);
     S.step.sec += 0.4 * ACCEL;
     if (S.step.sec >= 120) { S.step.sec = 120; }
     var m = Math.floor(S.step.sec / 60), s = Math.floor(S.step.sec % 60);
     $('#stepSec').textContent = m + ':' + String(s).padStart(2, '0');
     $('#stepRing').style.strokeDashoffset = RING_C * (1 - S.step.sec / 120);
+    if (Math.floor(S.step.sec) !== prevSecond) saveProgressMaybe();
     if (S.step.sec >= 120) stepFinish();
   }
   function stepFinish() {
@@ -1036,6 +1177,7 @@
       setTimeout(function () { art.classList.remove('sweep'); }, 2600);
     }
     magicDone(btn, doneWord('step'));
+    completePathAction('step');
     bumpStat('step', 'step');
     record('started');
   }
@@ -1057,9 +1199,11 @@
     stop('step');
     S.step.running = false;
     S.step.sec = 0;
+    S.step.chips = [];
     $$('#stepChips .schip').forEach(function (c) { c.classList.remove('done'); });
     $('#stepRing').style.strokeDashoffset = RING_C;
     $('#stepSec').textContent = '慢慢来';
+    saveRecords();
     $('#distractCard').hidden = true;
     $('#stepDistract').hidden = false;
     var curT = getCurTaskObj();
@@ -1281,25 +1425,41 @@
   }
 
   /* ---------- 健康休息 ---------- */
-  function resetRest() {
-    S.rest = { running: false, pct: 0 };
+  function resetRest(resume) {
+    if (!resume) {
+      S.rest = { running: false, pct: 0, title: '听一段慢慢海浪' };
+      S.restclose.checks = [];
+    }
+    S.rest.running = false;
     stop('rest');
     stopNature();
     $('#restH1').textContent = '休息 ' + S.settings.rest + ' 分钟';
     $('#restHero').classList.remove('rest-running');
-    $('#tideFill').style.width = '0%';
-    $('#restTitle').textContent = '听一段慢慢海浪';
-    $('#restDesc').textContent = '只有这一项推荐。声音会慢慢变小，结束后回到下一小步。';
-    $('#restStart').textContent = '开始休息';
-    $('#restNow').textContent = '在播放 · 慢慢海浪';
+    $('#tideFill').style.width = S.rest.pct + '%';
+    $('#restTitle').textContent = S.rest.title || '听一段慢慢海浪';
+    $('#restDesc').textContent = S.rest.pct > 0 ? '上次休息到这里。准备好时，可以接着听。' : '只有这一项推荐。声音会慢慢变小，结束后回到下一小步。';
+    $('#restStart').textContent = S.rest.pct > 0 ? '继续休息' : '开始休息';
+    $('#restNow').textContent = S.rest.pct > 0 ? '上次停在 · ' + S.rest.title : '准备好时开始';
+    $$('#restAlts .tile').forEach(function (tile) {
+      var on = tile.getAttribute('data-title') === (S.rest.title || '听一段慢慢海浪');
+      tile.classList.toggle('sel', on);
+      tile.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
   $$('#restAlts .tile').forEach(function (tile) {
     tile.addEventListener('click', function () {
       $('#restTitle').textContent = tile.getAttribute('data-title');
       $('#restDesc').textContent = tile.getAttribute('data-desc');
+      S.rest.title = tile.getAttribute('data-title');
       var k = kindFor(tile.getAttribute('data-title'));
       if (S.rest.running) { if (k) playNature(k); else stopNature(); }
       $('#restNow').textContent = '已换成 · ' + tile.getAttribute('data-title');
+      $$('#restAlts .tile').forEach(function (t2) {
+        var on = t2 === tile;
+        t2.classList.toggle('sel', on);
+        t2.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      saveRecords();
       toast('已换成低刺激小休息');
     });
   });
@@ -1316,6 +1476,7 @@
          ACCEL 与呼吸/动一动/小步一致，只是演示加速 */
       var ticks = Math.max(60, Math.round(S.settings.rest * 60 / ACCEL / 0.1));
       every('rest', 100, function () {
+        var prevPct = Math.floor(S.rest.pct);
         S.rest.pct += 100 / ticks;
         if (S.rest.pct >= 100) {
           stop('rest');
@@ -1325,6 +1486,7 @@
         }
         audioFade(1 - (S.rest.pct / 100) * 0.55); /* 声音慢慢变小 */
         $('#tideFill').style.width = S.rest.pct + '%';
+        if (Math.floor(S.rest.pct) !== prevPct) saveProgressMaybe();
       });
     } else {
       stopNature();
@@ -1344,13 +1506,26 @@
       i++;
     });
   }
-  $$('#scr-restclose .nrow').forEach(function (row) {
-    row.addEventListener('click', function () { row.classList.toggle('done'); });
+  function resetRestClose() {
+    $$('#scr-restclose .nrow').forEach(function (row, i) {
+      row.classList.toggle('done', !!S.restclose.checks[i]);
+    });
+  }
+  $$('#scr-restclose .nrow').forEach(function (row, i) {
+    row.addEventListener('click', function () {
+      row.classList.toggle('done');
+      S.restclose.checks[i] = row.classList.contains('done');
+      saveRecords();
+    });
   });
   $('#closeBtn').addEventListener('click', function () {
     magicDone(this, doneWord('close'));
+    completePathAction('rest');
     bumpStat('rest', 'rest');
     record('returned');
+    S.restclose.checks = [];
+    S.rest.pct = 0;
+    saveRecords();
     toast('小岛帮你收好尾了');
     goto('home');
   });
@@ -1367,6 +1542,13 @@
     much:     { t: '写不完',     steps: ['先挑最容易的一题做完', '做完一题就画个勾，剩下的先不管', '告诉大人「我今天做到这里」'] },
     forgot:   { t: '忘了老师说的', steps: ['翻到作业本最后一页，看看有没有记', '问一个同学或老师，不用不好意思', '实在不知道，就先做会的那部分'] }
   };
+  /* 「再帮我一下」：只给提示，不出现任何一道题的最终答案 */
+  var CLUE_HINTS = {
+    draw:  { t: '画图提示', body: '先把题目里的东西画出来：画成小圆点或小方块。知道的画几个就画几个，问的那个再标出来。' },
+    like:  { t: '类似小题', body: '把题目里的数字改小一点，自己编一道同样问法的小题，先做一遍，再回来看原题。' },
+    next:  { t: '下一小步', body: '现在只做一件事：把题目再读一遍，用手指指着字读，读到问号停一下。' },
+    wrong: { t: '错因提醒', body: '再检查三个常见的小坑：数字看错了、问的是「一共」还是「还剩」看错了、忘了写单位。' }
+  };
   function setClueActive(n) {
     $$('#clueStepsCard .clue-step').forEach(function (row) {
       var k = parseInt(row.getAttribute('data-step'), 10);
@@ -1381,6 +1563,9 @@
     $$('#clueSituations .hchip').forEach(function (c) { c.classList.remove('on'); });
     var plan = $('#cluePlan');
     if (plan) plan.hidden = true;
+    $$('#clueMoreChips .hchip').forEach(function (c) { c.classList.remove('on'); });
+    var more = $('#clueMoreText');
+    if (more) { more.hidden = true; more.innerHTML = ''; }
     setClueActive(1);
   }
   $$('#clueStepsCard .clue-step').forEach(function (row) {
@@ -1392,7 +1577,7 @@
       softTone(523.25, 0.2, 0.022);
       var next = parseInt(row.getAttribute('data-step'), 10) + 1;
       if (next <= 4) { setClueActive(next); toast('这一步做好了'); }
-      else { bumpStat('clues', null); record('checked'); }
+      else { completePathAction('clues'); bumpStat('clues', null); record('checked'); }
     });
   });
   var clueSit = $('#clueSituations');
@@ -1416,6 +1601,25 @@
         '<b><svg class="ic"><use href="#i-searchcheck"/></svg>' + s.t + ' · 三件能马上做的事</b>' +
         '<ol>' + s.steps.map(function (x) { return '<li>' + x + '</li>'; }).join('') + extra + '</ol>';
       plan.hidden = false;
+      softTone(440, 0.18, 0.018);
+    });
+  }
+  var clueMore = $('#clueMoreChips');
+  if (clueMore) {
+    clueMore.addEventListener('click', function (e) {
+      var chip = e.target.closest('.hchip');
+      if (!chip) return;
+      var key = chip.getAttribute('data-more');
+      var on = chip.classList.contains('on');
+      $$('#clueMoreChips .hchip').forEach(function (c) { c.classList.remove('on'); });
+      var box = $('#clueMoreText');
+      if (!box) return;
+      if (on) { box.hidden = true; return; }
+      var h = CLUE_HINTS[key];
+      if (!h) return;
+      chip.classList.add('on');
+      box.innerHTML = '<b><svg class="ic"><use href="#i-searchcheck"/></svg>' + h.t + ' · 不给答案</b><p>' + h.body + '</p>';
+      box.hidden = false;
       softTone(440, 0.18, 0.018);
     });
   }
@@ -1687,6 +1891,7 @@
     PET_SCREENS.forEach(function (id) {
       var content = document.querySelector('#scr-' + id + ' .content');
       if (!content || content.querySelector('.island-pet')) return;
+      content.classList.add('has-pet');   /* 标题给右上角的小岛让出位置 */
       var corner = true; /* 所有页面统一：小岛安放在右上角空位 */
       var pet = document.createElement('div');
       pet.className = 'island-pet' + (corner ? ' pet-tr' : '');
@@ -2008,7 +2213,10 @@
     var bar = $('#quietBar');
     if (bar) bar.hidden = !on;
     var chip = $('#quietChip');
-    if (chip) chip.classList.toggle('on', on);
+    if (chip) {
+      chip.classList.toggle('on', on);
+      chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
   }
   function setQuiet(on, silent) {
     S.settings.quiet = !!on;
@@ -2423,6 +2631,28 @@
     }
     if (typeof o.taskIdx === 'number' && o.taskIdx >= -1 && o.taskIdx <= 2) out.taskIdx = o.taskIdx;
     if (['cloud', 'spring', 'fire', 'battery', 'green', 'unknown'].indexOf(o.body) >= 0) out.body = o.body;
+    if (['cloud', 'spring', 'fire', 'battery', 'green'].indexOf(o.pendingBody) >= 0) out.pendingBody = o.pendingBody;
+    if (['calm', 'breath', 'move', 'step', 'rest', 'restclose'].indexOf(o.resumeScreen) >= 0) out.resumeScreen = o.resumeScreen;
+    if (['calm', 'breath', 'move', 'step', 'rest', 'clues'].indexOf(o.lastCompletedAction) >= 0) out.lastCompletedAction = o.lastCompletedAction;
+    if (typeof o.sessionDone === 'number' && o.sessionDone >= 0) out.sessionDone = Math.min(3, Math.floor(o.sessionDone));
+    if (o.progress && typeof o.progress === 'object') {
+      out.progress = {};
+      if (o.progress.calm && typeof o.progress.calm.i === 'number') out.progress.calm = { i: Math.max(0, Math.min(4, Math.floor(o.progress.calm.i))) };
+      if (o.progress.breath && typeof o.progress.breath.t === 'number') out.progress.breath = { t: Math.max(0, Math.min(24, o.progress.breath.t)) };
+      if (o.progress.move && typeof o.progress.move.sec === 'number') {
+        out.progress.move = { sec: Math.max(0, Math.min(60, o.progress.move.sec)) };
+        if (typeof o.progress.move.action === 'number') out.progress.move.action = Math.max(0, Math.min(3, Math.floor(o.progress.move.action)));
+      }
+      if (o.progress.step && typeof o.progress.step.sec === 'number') {
+        out.progress.step = { sec: Math.max(0, Math.min(120, o.progress.step.sec)) };
+        if (Array.isArray(o.progress.step.chips)) out.progress.step.chips = o.progress.step.chips.slice(0, 3).map(Boolean);
+      }
+      if (o.progress.rest && typeof o.progress.rest.pct === 'number') {
+        out.progress.rest = { pct: Math.max(0, Math.min(99, o.progress.rest.pct)) };
+        if (typeof o.progress.rest.title === 'string') out.progress.rest.title = o.progress.rest.title.slice(0, 32);
+      }
+      if (o.progress.restclose && Array.isArray(o.progress.restclose.checks)) out.progress.restclose = { checks: o.progress.restclose.checks.slice(0, 3).map(Boolean) };
+    }
     if (typeof o.name === 'string') out.name = o.name.slice(0, 8);
     if (['young', 'mid', 'teen'].indexOf(o.tier) >= 0) out.tier = o.tier;
     if (typeof o.praise === 'string') out.praise = o.praise.slice(0, 24);
@@ -2677,7 +2907,10 @@
   var rst = parseInt(params.get('rst'), 10);
   if ([3, 5, 10].indexOf(rst) >= 0) S.settings.rest = rst;
   var bodyP = params.get('body');
-  if (bodyP && ['cloud', 'spring', 'fire', 'battery', 'green', 'unknown'].indexOf(bodyP) >= 0) S.lastBody = bodyP;
+  if (bodyP && ['cloud', 'spring', 'fire', 'battery', 'green', 'unknown'].indexOf(bodyP) >= 0) {
+    S.lastBody = bodyP;
+    S.pendingBody = bodyP === 'unknown' ? null : bodyP;
+  }
   var hh = parseInt(params.get('hour'), 10);
   if (!isNaN(hh) && hh >= 0 && hh <= 23) S.qaHour = hh;
   if (params.get('decline') === '1') S.declinedOnce = true;
@@ -2785,7 +3018,7 @@
       breath.t = 24;
       breath.running = true;
       breathTick();
-      breathFinish();
+      breathFinish(true);
     }
     if (d === 'docpage') {
       var mk = function (back, o) {

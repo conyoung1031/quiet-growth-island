@@ -433,6 +433,51 @@ body[data-screen="welcome"] .tabbar{display:none}
 }
 .mem-dot .ic{width:13px;height:13px}
 
+/* ===================== 今日路径首页 v2.1 ===================== */
+.home-content{padding:8px 18px 112px;gap:0}
+.home-content>.island-pet{display:none}
+.home-head{margin:2px 2px 8px;align-items:flex-start}
+.home-heading{width:100%}
+.home-topline{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:22px}
+#homeTimeLabel{font-size:11.5px;color:var(--ink-2);font-weight:700;letter-spacing:.06em}
+.home-brand{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--green)}
+.home-brand .ic{width:16px;height:16px}
+.home-head .h1{font-size:26px;line-height:1.25;margin-top:8px}
+.home-userline{margin-top:2px;font-size:12px;font-weight:600;color:var(--ink-2)}
+#scr-home .sos-row{margin:0 2px 6px;gap:7px}
+#scr-home .sos-chip,#scr-home .quiet-chip{height:32px}
+.home-path{position:relative;isolation:isolate;min-height:350px;margin:0 -18px;overflow:hidden}
+.home-path-art{position:absolute;z-index:-1;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.home-path-content{min-height:350px;display:flex;flex-direction:column;justify-content:space-between;padding:15px 22px 14px}
+.home-path-intro{font-family:var(--font-display);font-size:17px;font-weight:600;line-height:1.5;letter-spacing:.015em;color:var(--ink);max-width:230px}
+.home-route-main{margin-top:auto;margin-left:82px;margin-bottom:13px;padding:10px 6px;background:transparent;border-radius:0}
+.home-route-heading{display:flex;align-items:center;gap:7px;min-height:28px}
+.path-stage{display:inline-flex;align-items:center;justify-content:center;min-height:25px;padding:0 10px;border-radius:999px;background:rgba(224,234,218,.9);font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--green-deep)}
+.path-separator{font-size:13px;color:var(--ink-3)}
+.path-current-label{font-size:12px;font-weight:700;color:var(--ink-2)}
+.home-route-heading .speak-btn{margin-left:auto;width:32px;height:32px;background:rgba(255,253,247,.78);box-shadow:none}
+.home-route-heading .speak-btn .ic{width:15px;height:15px}
+.home-route-main .h2{font-family:var(--font-display);font-size:23px;line-height:1.3;margin:5px 0 6px;color:var(--ink);text-shadow:0 1px 3px rgba(255,253,247,.58)}
+.home-route-main .body-sm{font-size:12.5px;line-height:1.55;max-width:100%;color:var(--ink-2)}
+.home-route-meta{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.home-why{font-size:10.5px;font-weight:600;color:var(--ink-2);background:rgba(255,253,247,.65);border-radius:999px;padding:3px 9px}
+.home-time{font-size:11px;font-weight:700;color:var(--green-deep)}
+.home-route-next{display:flex;align-items:center;gap:9px;min-height:35px;padding:0 4px}
+.home-route-next .path-stage{background:rgba(255,253,247,.82);color:var(--ink-2)}
+.home-next-title{font-family:var(--font-display);font-size:16px;font-weight:600;color:var(--ink-2)}
+.home-actions{display:flex;flex-direction:column;align-items:stretch;margin-top:2px}
+.home-primary{width:100%;min-height:58px;border-radius:22px;font-size:16px;letter-spacing:.02em}
+.home-soft-link{min-height:40px;margin:3px 0 0;font-size:12px;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+.home-memory{margin-top:7px;padding-top:8px;border-top:1px solid var(--hair-soft)}
+.home-memory-head{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;color:var(--ink-2)}
+.home-memory-head button{min-height:30px;padding:0 2px;font-size:11px;font-weight:700;color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.home-memory .mem-row{padding:4px 0;gap:8px}
+.home-memory .mem-row:nth-child(n+2){display:none}
+.home-memory .mem-dot{width:21px;height:21px}
+.home-memory .mem-dot .ic{width:11px;height:11px}
+.home-memory .body-sm{font-size:11.5px;line-height:1.35}
+.home-parent-link{display:block;min-height:28px;margin:1px auto 0;font-size:10.5px;color:var(--ink-3);opacity:.75}
+
 /* ===================== 身体状态 ===================== */
 .body-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .bcard{
@@ -707,7 +752,7 @@ body[data-screen="welcome"] .tabbar{display:none}
 }
 .tab{
   flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  font-size:10px;font-weight:600;color:var(--ink-3);letter-spacing:.08em;
+  font-size:11.5px;font-weight:600;color:var(--ink-3);letter-spacing:.05em;
   transition:color .2s;border-radius:14px;
 }
 .tab .ic{width:21px;height:21px}
@@ -1302,8 +1347,16 @@ body.quiet .sos-row{display:none}
 body.quiet #scr-home .anchor-strip,
 body.quiet #scr-home .tiles,
 body.quiet #scr-home .mem-card,
+body.quiet #scr-home .home-memory,
+body.quiet #scr-home .home-path-art,
+body.quiet #scr-home .home-path-intro,
+body.quiet #scr-home .home-route-next,
 body.quiet #scr-home #restLink,
 body.quiet #scr-home #breatheCard{display:none !important}
+body.quiet #scr-home .home-path{min-height:0}
+body.quiet #scr-home .home-path-content{min-height:0;padding:12px 4px 16px}
+body.quiet #scr-home .home-route-main{margin:0}
+body.quiet #scr-home .home-brand{display:none}
 body.quiet .main-card .btn,
 body.quiet .btn-green,
 body.quiet .btn-teal,

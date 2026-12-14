@@ -12,6 +12,7 @@ const ITEMS = [
   'index.html',
   'css',
   'js',
+  'assets',
   'icons',
   'manifest.webmanifest',
   'sw.js'
