@@ -9,8 +9,8 @@
    · 缓存版本随内容变化而递增；activate 时清掉旧版本缓存。
    · index.html 里的 css/js 引用带 ?v= 版本号，双重确保绕过 HTTP 缓存。
 */
-var CACHE = 'qgi-v21';
-var VER = '2.4.0';
+var CACHE = 'qgi-v22';
+var VER = '2.5.0';
 var ASSETS = [
   './',
   './index.html',

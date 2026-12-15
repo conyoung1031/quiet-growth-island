@@ -200,3 +200,50 @@ body.quiet .tabbar{background:rgba(249,246,237,.98)}
 .content.has-pet > .pagehead .h1{padding-right:96px}
 .hint-bubble p{margin:0}
 #restAlts .tile.sel{border-color:var(--green);box-shadow:0 0 0 3px rgba(69,110,94,.12),0 10px 22px rgba(70,82,62,.07),inset 0 1px 0 rgba(255,255,255,.6)}
+
+
+/* =============================================================
+   v2.5.0 新活动：涂一只慢慢鱼 / 找 5 个圆形 / 自己记一件小事
+   ============================================================= */
+.fish-card{padding:18px 16px 14px}
+.fish-wrap{display:flex;justify-content:center;padding:6px 0 10px}
+.fish-wrap svg{width:min(100%,280px);height:auto;display:block}
+.fish-part{fill:#F3EBD9;stroke:rgba(47,61,54,.22);stroke-width:1.6;cursor:pointer;transition:fill .25s ease;transform-box:fill-box;transform-origin:center}
+.fish-part:hover{stroke:rgba(47,61,54,.4)}
+.fish-part.pop{animation:fishPop .32s cubic-bezier(.2,1.4,.4,1)}
+.fish-eye{fill:#2F3D36}
+.fish-mouth{fill:none;stroke:#2F3D36;stroke-width:2;stroke-linecap:round}
+@keyframes fishPop{0%{transform:scale(1)}45%{transform:scale(1.07)}100%{transform:scale(1)}}
+.fish-colors{display:flex;justify-content:center;gap:14px;padding:6px 0 4px}
+.fcolor{width:38px;height:38px;border-radius:50%;border:2px solid transparent;background:var(--c);box-shadow:0 2px 6px rgba(47,61,54,.12);cursor:pointer;transition:transform .15s ease, box-shadow .15s ease;padding:0}
+.fcolor.sel{border-color:#FFFDF7;box-shadow:0 0 0 2.5px var(--green), 0 2px 6px rgba(47,61,54,.15);transform:scale(1.06)}
+.fcolor:active{transform:scale(.92)}
+
+.find-card{padding:14px 14px 12px}
+.find-scene{border-radius:20px;background:linear-gradient(170deg,#F2F6EF 0%,#E9F1EF 55%,#F6F1E6 100%);padding:6px;overflow:hidden}
+.find-scene svg{width:100%;height:auto;display:block;border-radius:16px}
+.fshape{fill:#FFFDF7;stroke:rgba(47,61,54,.3);stroke-width:1.6;cursor:pointer;transition:fill .25s ease, stroke .25s ease;transform-box:fill-box;transform-origin:center}
+.fshape:hover{stroke:rgba(47,61,54,.5)}
+.fshape.found{fill:var(--green);stroke:var(--green);transition:fill .35s ease,stroke .35s ease}
+.fshape.wrong{animation:shapeWrong .34s ease}
+@keyframes shapeWrong{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}55%{transform:translateX(4px)}80%{transform:translateX(-2px)}}
+.find-dots{display:flex;justify-content:center;gap:9px;margin-top:12px}
+.fdot{width:12px;height:12px;border-radius:50%;background:var(--paper-deep);border:1.5px solid rgba(47,61,54,.15);transition:background .25s ease, transform .25s ease}
+.fdot.on{background:var(--green);border-color:var(--green);transform:scale(1.08)}
+
+.moment-row{display:flex;gap:8px;align-items:center}
+.moment-input{flex:1;min-width:0;height:46px;border-radius:14px;border:1.5px solid var(--hair);background:var(--card);padding:0 14px;font:inherit;font-size:16px;color:var(--ink);outline:none}
+.moment-input::placeholder{color:var(--ink-3)}
+.moment-input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(76,114,100,.12)}
+.moment-add{min-height:46px;padding:0 14px;font-size:13.5px;border-radius:14px;white-space:nowrap}
+.moment-list{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.moment-item{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink);line-height:1.45}
+.moment-item i{font-style:normal;color:var(--ink-3);font-size:12px;margin-right:4px}
+.moment-dot{width:7px;height:7px;border-radius:50%;background:var(--gold);flex:none}
+
+.say-card .say-row{display:flex;flex-direction:column;gap:2px;padding:9px 0;border-bottom:1px dashed var(--hair-soft)}
+.say-card .say-row:last-of-type{border-bottom:none}
+.say-card .say-when{font-size:12px;color:var(--ink-2)}
+.say-card .say-row b{font-size:13.5px;font-weight:600;color:var(--ink);line-height:1.5}
+.moment-row .moment-input{flex:1 1 0;width:auto}
+.moment-row .moment-add{width:auto;flex:0 0 auto;padding:0 16px;min-height:46px}

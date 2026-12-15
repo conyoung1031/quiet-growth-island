@@ -25,6 +25,8 @@
     { id: 'move',      en: 'MOVE 30S' },
     { id: 'step',      en: 'FIRST STEP 2MIN' },
     { id: 'rest',      en: 'REST' },
+    { id: 'fish',      en: 'SLOW FISH COLORING' },
+    { id: 'find',      en: 'FIND 5 CIRCLES' },
     { id: 'restclose', en: 'LANDING' },
     { id: 'growth',    en: 'GROWTH TREE' },
     { id: 'clues',     en: 'HOMEWORK SOS' },
@@ -63,6 +65,9 @@
     step: { running: false, sec: 0, done: false, task: 0, chips: [] },
     rest: { running: false, pct: 0, title: '听一段慢慢海浪' },
     restclose: { checks: [] },
+    fish: {},
+    find: { found: [] },
+    ownMoments: [],
     declinedOnce: false,
     lastBody: null,
     curSug: null,
@@ -152,7 +157,7 @@
         });
       }
       if (typeof raw.customTask === 'string') S.customTask = raw.customTask.trim().slice(0, 16);
-      if (typeof raw.taskIdx === 'number' && raw.taskIdx >= -1 && raw.taskIdx <= 2) S.step.task = raw.taskIdx;
+      if (typeof raw.taskIdx === 'number' && raw.taskIdx >= -1 && raw.taskIdx <= 4) S.step.task = raw.taskIdx;
       var progress = raw.progress && typeof raw.progress === 'object' ? raw.progress : {};
       if (progress.calm && typeof progress.calm.i === 'number') S.calm.i = Math.max(0, Math.min(4, Math.floor(progress.calm.i)));
       if (progress.breath && typeof progress.breath.t === 'number') S.breath.t = Math.max(0, Math.min(24, progress.breath.t));
@@ -163,6 +168,21 @@
       if (progress.rest && typeof progress.rest.pct === 'number') S.rest.pct = Math.max(0, Math.min(99, progress.rest.pct));
       if (progress.rest && typeof progress.rest.title === 'string') S.rest.title = progress.rest.title.slice(0, 32);
       if (progress.restclose && Array.isArray(progress.restclose.checks)) S.restclose.checks = progress.restclose.checks.slice(0, 3).map(Boolean);
+      if (progress.fish && typeof progress.fish === 'object') {
+        var fp = {};
+        ['body', 'tail', 'finTop', 'finBottom', 'spot1', 'spot2'].forEach(function (k) {
+          if (typeof progress.fish[k] === 'string' && /^#[0-9A-Fa-f]{6}$/.test(progress.fish[k])) fp[k] = progress.fish[k];
+        });
+        S.fish = fp;
+      }
+      if (progress.find && Array.isArray(progress.find.found)) {
+        S.find.found = progress.find.found.filter(function (i) { return typeof i === 'number' && i >= 0 && i <= 4; }).slice(0, 5);
+      }
+      if (Array.isArray(raw.ownMoments)) {
+        S.ownMoments = raw.ownMoments.filter(function (m) {
+          return m && typeof m.t === 'string' && m.t.trim() && /^\d{4}-\d{2}-\d{2}$/.test(m.d || '');
+        }).slice(-30).map(function (m) { return { t: m.t.trim().slice(0, 16), d: m.d }; });
+      }
       if (raw.body) S.lastBody = raw.body;
       if (['cloud', 'spring', 'fire', 'battery', 'green'].indexOf(raw.pendingBody) >= 0) S.pendingBody = raw.pendingBody;
       if (['calm', 'breath', 'move', 'step', 'rest', 'restclose'].indexOf(raw.resumeScreen) >= 0) S.resumeScreen = raw.resumeScreen;
@@ -200,14 +220,16 @@
         body: S.lastBody, name: S.name, tier: S.ageTier,
         pendingBody: S.pendingBody, resumeScreen: S.resumeScreen,
         lastCompletedAction: S.lastCompletedAction, sessionDone: S.sessionDone,
-        settings: S.settings, praise: S.praise,
+        settings: S.settings, praise: S.praise, ownMoments: S.ownMoments,
         progress: {
           calm: { i: S.calm.i },
           breath: { t: S.breath.t },
           move: { sec: S.move.sec, action: S.moveActionIdx },
           step: { sec: S.step.sec, chips: S.step.chips },
           rest: { pct: S.rest.pct, title: S.rest.title },
-          restclose: { checks: S.restclose.checks }
+          restclose: { checks: S.restclose.checks },
+          fish: S.fish || {},
+          find: { found: (S.find && S.find.found) || [] }
         }
       }));
     } catch (e) {}
@@ -286,7 +308,50 @@
     }
     renderDayStrip();
     renderInsights(); /* 只用孩子自己看得到的记录，家长观察一律不进孩子端 */
+    renderOwnMoments();
     applyPraise(); /* 家长写的鼓励语，始终显示在「今天的鼓励」卡上 */
+  }
+
+  /* ---------- 自己记一件小事：孩子自己写下的，也算数 ---------- */
+  function ownMomentDay(d) {
+    var m = /^\d{4}-(\d{2})-(\d{2})$/.exec(d || '');
+    return m ? (parseInt(m[1], 10)) + ' 月 ' + (parseInt(m[2], 10)) + ' 日' : '';
+  }
+  function renderOwnMoments() {
+    var list = $('#momentList');
+    if (!list) return;
+    var arr = Array.isArray(S.ownMoments) ? S.ownMoments : [];
+    if (!arr.length) {
+      list.innerHTML = '<p class="tiny-note" style="margin-top:4px">想到了就写一句。不想写也没关系。</p>';
+      return;
+    }
+    list.innerHTML = arr.slice(-6).reverse().map(function (m) {
+      var when = m.d === S.day ? '' : ownMomentDay(m.d);
+      return '<div class="moment-item"><span class="moment-dot"></span><span>' +
+        (when ? '<i>' + escapeHTML(when) + '</i>' : '') + escapeHTML(m.t) + '</span></div>';
+    }).join('');
+  }
+  function addOwnMoment() {
+    var input = $('#momentInput');
+    if (!input) return;
+    var t = input.value.replace(/\s+/g, ' ').trim().slice(0, 16);
+    if (!t) { toast('写一件你做到的小事吧'); input.focus(); return; }
+    if (!Array.isArray(S.ownMoments)) S.ownMoments = [];
+    S.ownMoments.push({ t: t, d: todayKey() });
+    if (S.ownMoments.length > 30) S.ownMoments = S.ownMoments.slice(-30);
+    input.value = '';
+    saveRecords();
+    renderOwnMoments();
+    toast('小岛记下了：' + t);
+    if (S.settings.sound) { try { softTone(620, 0.1, 0.05); } catch (err) {} }
+  }
+  var momentAdd = $('#momentAdd');
+  if (momentAdd) momentAdd.addEventListener('click', addOwnMoment);
+  var momentInput = $('#momentInput');
+  if (momentInput) {
+    momentInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addOwnMoment(); }
+    });
   }
 
   /* 最近 7 天：只标"哪天有小岛陪着做过事"，不数连续、不打分 */
@@ -451,6 +516,8 @@
     if (id === 'move') resetMove(resumeExisting);
     if (id === 'step') resetStep(resumeExisting);
     if (id === 'rest') resetRest(resumeExisting);
+    if (id === 'fish') resetFish();
+    if (id === 'find') resetFind();
     if (id === 'restclose') { resetRestClose(); startWaves(); }
     if (id === 'clues') resetClues();   /* 每次进来都是干净的四步法 */
     if (id === 'observe') renderObserve();
@@ -1543,6 +1610,25 @@
   }
   $$('#restAlts .tile').forEach(function (tile) {
     tile.addEventListener('click', function () {
+      var tTitle = tile.getAttribute('data-title');
+      if (tile.id === 'tileFish' || tTitle === '涂一只慢慢鱼' || tTitle === '涂色解压') {
+        S.rest.title = tTitle;
+        S.rest.running = false;
+        stop('rest');
+        stopNature();
+        saveRecords();
+        goto('fish');
+        return;
+      }
+      if (tile.id === 'tileShapes' || tTitle === '找 5 个圆形') {
+        S.rest.title = tTitle;
+        S.rest.running = false;
+        stop('rest');
+        stopNature();
+        saveRecords();
+        goto('find');
+        return;
+      }
       $('#restTitle').textContent = tile.getAttribute('data-title');
       $('#restDesc').textContent = tile.getAttribute('data-desc');
       S.rest.title = tile.getAttribute('data-title');
@@ -1596,6 +1682,112 @@
       stopNature();
       goto('restclose');
     }
+  });
+
+  /* ---------- 08a 涂一只慢慢鱼 ---------- */
+  var FISH_DEFAULT = '#F3EBD9';
+  var fishColor = '#E0A585';
+  function resetFish() {
+    var parts = $$('#fishArt .fish-part');
+    parts.forEach(function (p) {
+      var c = S.fish && S.fish[p.getAttribute('data-part')];
+      p.style.fill = c || FISH_DEFAULT;
+      p.classList.toggle('painted', !!c);
+    });
+    $$('#fishColors .fcolor').forEach(function (b) {
+      var on = b.getAttribute('data-color') === fishColor;
+      b.classList.toggle('sel', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var painted = parts.filter(function (p) {
+      return !!(S.fish && S.fish[p.getAttribute('data-part')]);
+    }).length;
+    var note = $('#fishNote');
+    if (note) {
+      note.textContent = painted >= 1
+        ? '涂了 ' + painted + ' 块。还想涂就继续，不想涂也可以收尾。'
+        : '点一个颜色，再点鱼身上的一块。';
+    }
+  }
+  $('#fishColors').addEventListener('click', function (e) {
+    var b = e.target.closest('.fcolor');
+    if (!b) return;
+    fishColor = b.getAttribute('data-color');
+    $$('#fishColors .fcolor').forEach(function (x) {
+      var on = x === b;
+      x.classList.toggle('sel', on);
+      x.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  });
+  $('#fishArt').addEventListener('click', function (e) {
+    var p = e.target.closest('.fish-part');
+    if (!p) return;
+    var part = p.getAttribute('data-part');
+    if (!S.fish || typeof S.fish !== 'object') S.fish = {};
+    S.fish[part] = fishColor;
+    p.style.fill = fishColor;
+    p.classList.remove('pop');
+    void p.getBoundingClientRect();
+    p.classList.add('pop');
+    saveRecords();
+    resetFish();
+    if (S.settings.sound) { try { softTone(520, 0.08, 0.05); } catch (err) {} }
+  });
+  $('#fishDone').addEventListener('click', function () {
+    magicDone(this, doneWord('close'));
+    saveRecords();
+    toast('涂几笔就算数，小岛陪你收个尾');
+    goto('restclose');
+  });
+
+  /* ---------- 08b 找 5 个圆形 ---------- */
+  function resetFind() {
+    if (!S.find || typeof S.find !== 'object') S.find = { found: [] };
+    if (!Array.isArray(S.find.found)) S.find.found = [];
+    S.find.found = S.find.found.filter(function (i) { return typeof i === 'number' && i >= 0 && i <= 4; });
+    var circles = $$('#findArt .fshape[data-circle="1"]');
+    circles.forEach(function (c, i) {
+      c.classList.toggle('found', S.find.found.indexOf(i) >= 0);
+    });
+    $$('#findDots .fdot').forEach(function (d, i) {
+      d.classList.toggle('on', i < S.find.found.length);
+    });
+    var n = S.find.found.length;
+    var btn = $('#findDone');
+    if (btn) btn.textContent = n >= 5 ? '5 个都找到了，收个尾' : (n > 0 ? '找到 ' + n + ' 个，收个尾' : '找到这里，收个尾');
+    var note = $('#findNote');
+    if (note) {
+      note.textContent = n >= 5
+        ? '5 个都找到了，真仔细。'
+        : '找到一个，就点亮一颗小石头。找到几个都可以收个尾。';
+    }
+  }
+  $('#findArt').addEventListener('click', function (e) {
+    var shape = e.target.closest('.fshape');
+    if (!shape) return;
+    if (shape.getAttribute('data-circle') !== '1') {
+      shape.classList.remove('wrong');
+      void shape.getBoundingClientRect();
+      shape.classList.add('wrong');
+      toast('再找找看，它不太像圆形');
+      return;
+    }
+    var circles = $$('#findArt .fshape[data-circle="1"]');
+    var idx = circles.indexOf(shape);
+    if (!S.find || typeof S.find !== 'object') S.find = { found: [] };
+    if (!Array.isArray(S.find.found)) S.find.found = [];
+    if (S.find.found.indexOf(idx) >= 0) return;
+    S.find.found.push(idx);
+    saveRecords();
+    resetFind();
+    if (S.settings.sound) { try { softTone(660, 0.12, 0.05); } catch (err) {} }
+    if (S.find.found.length >= 5) toast('5 个都找到了');
+  });
+  $('#findDone').addEventListener('click', function () {
+    magicDone(this, doneWord('close'));
+    saveRecords();
+    toast('找到一个也好，小岛陪你收个尾');
+    goto('restclose');
   });
 
   /* ---------- 休息收尾 ---------- */
@@ -1989,7 +2181,7 @@
       '<text class="pet-name" x="58" y="84" text-anchor="middle" transform="rotate(-3 58 84)" filter="url(#sandRough)">我的小岛</text>' +
       '</svg>';
   }
-  var PET_SCREENS = ['home', 'body', 'calm', 'breath', 'move', 'step', 'rest', 'restclose', 'growth', 'clues', 'parent'];
+  var PET_SCREENS = ['home', 'body', 'calm', 'breath', 'move', 'step', 'rest', 'fish', 'find', 'restclose', 'growth', 'clues', 'parent'];
   function buildIslandPets() {
     var label = (S.name ? S.name : '我') + '的小岛';
     PET_SCREENS.forEach(function (id) {
@@ -2081,10 +2273,10 @@
       ['#breathPlay p', 'text', '跟着泡泡：吸气 4 秒，呼气 4 秒。'],
       ['#scr-move .h1', 'text', '30 秒动一动'],
       ['#scr-move .gentle-note', 'text', '不是比赛，只是帮身体放电'],
-      ['.tile[data-title="涂一只慢慢鱼"] .tile-tx b', 'text', '涂慢慢鱼'],
-      ['.tile[data-title="涂一只慢慢鱼"] .tile-tx .tdesc', 'text', '涂几片就算数'],
-      ['.tile[data-title="涂一只慢慢鱼"]', 'attr:data-title', '涂一只慢慢鱼'],
-      ['.tile[data-title="涂一只慢慢鱼"]', 'attr:data-desc', '不用涂完，涂几片就算数。']
+      ['#tileFish .tile-tx b', 'text', '涂慢慢鱼'],
+      ['#tileFish .tile-tx .tdesc', 'text', '涂几片就算数'],
+      ['#tileFish', 'attr:data-title', '涂一只慢慢鱼'],
+      ['#tileFish', 'attr:data-desc', '不用涂完，涂几片就算数。']
     ]
   };
   var TEEN_LIB = {
@@ -2139,10 +2331,10 @@
       ['#breathPlay p', 'text', '跟着泡泡：吸气 4 秒，呼气 6 秒。'],
       ['#scr-move .h1', 'text', '动 1 分钟'],
       ['#scr-move .gentle-note', 'text', '把多余的精力放掉，不是消耗它'],
-      ['.tile[data-title="涂一只慢慢鱼"] .tile-tx b', 'text', '涂色解压'],
-      ['.tile[data-title="涂一只慢慢鱼"] .tile-tx .tdesc', 'text', '涂几笔就算数'],
-      ['.tile[data-title="涂一只慢慢鱼"]', 'attr:data-title', '涂色解压'],
-      ['.tile[data-title="涂一只慢慢鱼"]', 'attr:data-desc', '涂几笔就算数，不用涂完。']
+      ['#tileFish .tile-tx b', 'text', '涂色解压'],
+      ['#tileFish .tile-tx .tdesc', 'text', '涂几笔就算数'],
+      ['#tileFish', 'attr:data-title', '涂色解压'],
+      ['#tileFish', 'attr:data-desc', '涂几笔就算数，不用涂完。']
     ]
   };
   var MID_DOM = [
@@ -2175,10 +2367,10 @@
     ['#breathPlay p', 'text', '跟着泡泡：吸气 4 秒，呼气 4 秒。'],
     ['#scr-move .h1', 'text', '30 秒动一动'],
     ['#scr-move .gentle-note', 'text', '不是比赛，只是帮身体放电'],
-    ['.tile[data-title="涂一只慢慢鱼"] .tile-tx b', 'text', '涂慢慢鱼'],
-    ['.tile[data-title="涂一只慢慢鱼"] .tile-tx .tdesc', 'text', '涂几片就算数'],
-    ['.tile[data-title="涂一只慢慢鱼"]', 'attr:data-title', '涂一只慢慢鱼'],
-    ['.tile[data-title="涂一只慢慢鱼"]', 'attr:data-desc', '不用涂完，涂几片就算数。']
+    ['#tileFish .tile-tx b', 'text', '涂慢慢鱼'],
+    ['#tileFish .tile-tx .tdesc', 'text', '涂几片就算数'],
+    ['#tileFish', 'attr:data-title', '涂一只慢慢鱼'],
+    ['#tileFish', 'attr:data-desc', '不用涂完，涂几片就算数。']
   ];
   function applyDom(it) {
     var el = document.querySelector(it[0]);
@@ -2418,6 +2610,8 @@
       case 'move':      return textOf('#moveTitle') + '。' + textOf('#moveDesc');
       case 'step':      return textOf('#stepTaskTitle') + '。' + textOf('#stepTaskDesc');
       case 'rest':      return textOf('#restTitle') + '。' + textOf('#restDesc');
+      case 'fish':      return textOf('#scr-fish .h1') + '。' + textOf('#scr-fish .sub');
+      case 'find':      return textOf('#scr-find .h1') + '。' + textOf('#scr-find .sub');
       case 'restclose': return textOf('#scr-restclose .h1') + '。';
       case 'growth':    return textOf('#scr-growth .h1') + '。' + textOf('#treeTitle');
       case 'clues':     return textOf('#scr-clues .h1') + '。' + textOf('#scr-clues .sub');
@@ -2739,7 +2933,7 @@
         if (Object.keys(keep).length) out.obs[d] = keep;
       });
     }
-    if (typeof o.taskIdx === 'number' && o.taskIdx >= -1 && o.taskIdx <= 2) out.taskIdx = o.taskIdx;
+    if (typeof o.taskIdx === 'number' && o.taskIdx >= -1 && o.taskIdx <= 4) out.taskIdx = o.taskIdx;
     if (['cloud', 'spring', 'fire', 'battery', 'green', 'unknown'].indexOf(o.body) >= 0) out.body = o.body;
     if (['cloud', 'spring', 'fire', 'battery', 'green'].indexOf(o.pendingBody) >= 0) out.pendingBody = o.pendingBody;
     if (['calm', 'breath', 'move', 'step', 'rest', 'restclose'].indexOf(o.resumeScreen) >= 0) out.resumeScreen = o.resumeScreen;
@@ -2762,10 +2956,24 @@
         if (typeof o.progress.rest.title === 'string') out.progress.rest.title = o.progress.rest.title.slice(0, 32);
       }
       if (o.progress.restclose && Array.isArray(o.progress.restclose.checks)) out.progress.restclose = { checks: o.progress.restclose.checks.slice(0, 3).map(Boolean) };
+      if (o.progress.fish && typeof o.progress.fish === 'object') {
+        out.progress.fish = {};
+        ['body', 'tail', 'finTop', 'finBottom', 'spot1', 'spot2'].forEach(function (k) {
+          if (typeof o.progress.fish[k] === 'string' && /^#[0-9A-Fa-f]{6}$/.test(o.progress.fish[k])) out.progress.fish[k] = o.progress.fish[k];
+        });
+      }
+      if (o.progress.find && Array.isArray(o.progress.find.found)) {
+        out.progress.find = { found: o.progress.find.found.filter(function (i) { return typeof i === 'number' && i >= 0 && i <= 4; }).slice(0, 5) };
+      }
     }
     if (typeof o.name === 'string') out.name = o.name.slice(0, 8);
     if (['young', 'mid', 'teen'].indexOf(o.tier) >= 0) out.tier = o.tier;
     if (typeof o.praise === 'string') out.praise = o.praise.slice(0, 24);
+    if (Array.isArray(o.ownMoments)) {
+      out.ownMoments = o.ownMoments.filter(function (m) {
+        return m && typeof m.t === 'string' && m.t.trim() && /^\d{4}-\d{2}-\d{2}$/.test(m.d || '');
+      }).slice(-30).map(function (m) { return { t: m.t.trim().slice(0, 16), d: m.d }; });
+    }
     if (o.settings && typeof o.settings === 'object') {
       out.settings = {};
       if ([0, 1, 2, 3, 4].indexOf(o.settings.suggest) >= 0) out.settings.suggest = o.settings.suggest;

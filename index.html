@@ -13,10 +13,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="description" content="给容易分心的孩子，一个慢慢长大的小地方。纯本地运行，不收集数据。">
 <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 21V10" stroke="%23456B5E" stroke-width="2" stroke-linecap="round"/><path d="M12 13C8.6 13 6.5 10.9 6.5 7.5c3.4 0 5.5 2.1 5.5 5.5z" fill="%237FA988"/><path d="M12 11c0-2.7 1.9-4.5 5-4.5 0 2.7-1.9 4.5-5 4.5z" fill="%23A9C4A4"/></svg>'>
-<link rel="stylesheet" href="css/styles.css?v=2.4.0">
-<link rel="stylesheet" href="css/palette.css?v=2.4.0">
-<link rel="stylesheet" href="css/fx.css?v=2.4.0">
-<link rel="stylesheet" href="css/experience.css?v=2.4.0">
+<link rel="stylesheet" href="css/styles.css?v=2.5.0">
+<link rel="stylesheet" href="css/palette.css?v=2.5.0">
+<link rel="stylesheet" href="css/fx.css?v=2.5.0">
+<link rel="stylesheet" href="css/experience.css?v=2.5.0">
 </head>
 <body data-screen="welcome">
 
@@ -573,7 +573,7 @@
                 <span class="tile-ic ti-sage"><svg class="ic"><use href="#i-tree"/></svg></span>
                 <span class="tile-tx"><b>森林风</b><span class="tdesc">树叶沙沙地吹</span></span>
               </button>
-              <button class="tile tile-h" data-title="涂一只慢慢鱼" data-desc="不用涂完，涂几片就算数。">
+              <button class="tile tile-h" id="tileFish" data-title="涂一只慢慢鱼" data-desc="不用涂完，涂几片就算数。">
                 <span class="tile-ic ti-rose"><svg class="ic"><use href="#i-palette"/></svg></span>
                 <span class="tile-tx"><b>涂慢慢鱼</b><span class="tdesc">涂几片就算数</span></span>
               </button>
@@ -581,7 +581,7 @@
                 <span class="tile-ic ti-mist"><svg class="ic"><use href="#i-cloud"/></svg></span>
                 <span class="tile-tx"><b>看云飘</b><span class="tdesc">看云变出形状</span></span>
               </button>
-              <button class="tile tile-h" data-title="找 5 个圆形" data-desc="房间里的圆形，找到了就轻轻数一数。">
+              <button class="tile tile-h" id="tileShapes" data-title="找 5 个圆形" data-desc="房间里的圆形，找到了就轻轻数一数。">
                 <span class="tile-ic ti-sand"><svg class="ic"><use href="#i-shapes"/></svg></span>
                 <span class="tile-tx"><b>找形状</b><span class="tdesc">找到就轻轻数</span></span>
               </button>
@@ -600,6 +600,91 @@
               <b>休息规则</b>
               <p>没有排行榜，没有无限下一关。结束时小岛会帮你收尾。</p>
             </div>
+          </div>
+        </section>
+
+        <!-- ============ 08a 涂一只慢慢鱼 ============ -->
+        <section class="screen" id="scr-fish" data-name="涂一只慢慢鱼">
+          <div class="content">
+            <div class="pagehead">
+              <div class="ph-row start">
+                <button class="back-btn" data-goto="rest" aria-label="返回休息"><svg class="ic"><use href="#i-chevleft"/></svg></button>
+                <span class="chip chip-rose"><svg class="ic"><use href="#i-palette"/></svg>涂一只慢慢鱼</span>
+              </div>
+              <h1 class="h1">慢慢来，涂几笔</h1>
+              <p class="sub">不用涂完。涂几笔就算数，想停就停。</p>
+            </div>
+
+            <div class="card fish-card">
+              <div class="fish-wrap">
+                <svg id="fishArt" viewBox="0 0 260 190" aria-label="慢慢鱼，点一点就能上色">
+                  <circle cx="42" cy="38" r="7" fill="#E3EEF0"/>
+                  <circle cx="60" cy="24" r="4" fill="#E3EEF0"/>
+                  <circle cx="232" cy="150" r="6" fill="#E3EEF0"/>
+                  <path class="fish-part" data-part="tail" d="M86 96 L30 60 L42 132 Z"/>
+                  <path class="fish-part" data-part="finTop" d="M124 54 L156 16 L170 58 Z"/>
+                  <path class="fish-part" data-part="finBottom" d="M116 136 L132 174 L156 136 Z"/>
+                  <ellipse class="fish-part" data-part="body" cx="140" cy="96" rx="66" ry="46"/>
+                  <circle class="fish-part" data-part="spot1" cx="160" cy="80" r="11"/>
+                  <circle class="fish-part" data-part="spot2" cx="140" cy="112" r="8"/>
+                  <circle class="fish-eye" cx="192" cy="82" r="5"/>
+                  <path class="fish-mouth" d="M178 100 q9 7 17 1"/>
+                </svg>
+              </div>
+              <div class="fish-colors" id="fishColors" role="group" aria-label="选一个颜色">
+                <button class="fcolor sel" data-color="#E0A585" style="--c:#E0A585" aria-label="陶土橙"></button>
+                <button class="fcolor" data-color="#E7C989" style="--c:#E7C989" aria-label="暖金色"></button>
+                <button class="fcolor" data-color="#86AE8D" style="--c:#86AE8D" aria-label="鼠尾草绿"></button>
+                <button class="fcolor" data-color="#A6C5CE" style="--c:#A6C5CE" aria-label="薄雾蓝"></button>
+                <button class="fcolor" data-color="#DDB1A4" style="--c:#DDB1A4" aria-label="淡珊瑚"></button>
+              </div>
+              <p class="tiny-note" id="fishNote">点一个颜色，再点鱼身上的一块。</p>
+            </div>
+
+            <div class="flex-sp"></div>
+            <button class="btn btn-green" id="fishDone">涂到这里，收个尾</button>
+          </div>
+        </section>
+
+        <!-- ============ 08b 找 5 个圆形 ============ -->
+        <section class="screen" id="scr-find" data-name="找 5 个圆形">
+          <div class="content">
+            <div class="pagehead">
+              <div class="ph-row start">
+                <button class="back-btn" data-goto="rest" aria-label="返回休息"><svg class="ic"><use href="#i-chevleft"/></svg></button>
+                <span class="chip chip-mist"><svg class="ic"><use href="#i-shapes"/></svg>找 5 个圆形</span>
+              </div>
+              <h1 class="h1">圆圈藏在哪里？</h1>
+              <p class="sub">下面藏了 5 个圆形。找到一个，就点亮一颗小石头。</p>
+            </div>
+
+            <div class="card find-card">
+              <div class="find-scene">
+                <svg id="findArt" viewBox="0 0 300 260" aria-label="找圆形的小场景">
+                  <path d="M0 222 Q60 196 120 214 T240 210 T300 218 L300 260 L0 260 Z" fill="#E9F0E4"/>
+                  <path d="M0 240 Q80 224 160 238 T300 236 L300 260 L0 260 Z" fill="#DCE8DF"/>
+                  <circle class="fshape" data-circle="1" cx="258" cy="44" r="18"/>
+                  <circle class="fshape" data-circle="1" cx="48" cy="196" r="18"/>
+                  <circle class="fshape" data-circle="1" cx="206" cy="182" r="27"/>
+                  <circle class="fshape" data-circle="1" cx="118" cy="72" r="13"/>
+                  <circle class="fshape" data-circle="1" cx="88" cy="128" r="16"/>
+                  <rect class="fshape" data-circle="0" x="20" y="36" width="44" height="34" rx="5"/>
+                  <polygon class="fshape" data-circle="0" points="200,30 209,56 236,56 214,72 222,98 200,82 178,98 186,72 164,56 191,56"/>
+                  <polygon class="fshape" data-circle="0" points="250,118 282,176 218,176"/>
+                  <rect class="fshape" data-circle="0" x="130" y="150" width="44" height="44" rx="14"/>
+                  <ellipse class="fshape" data-circle="0" cx="152" cy="34" rx="28" ry="13"/>
+                  <polygon class="fshape" data-circle="0" points="258,194 276,216 258,238 240,216"/>
+                </svg>
+              </div>
+              <div class="find-dots" id="findDots">
+                <span class="fdot"></span><span class="fdot"></span><span class="fdot"></span><span class="fdot"></span><span class="fdot"></span>
+              </div>
+              <p class="tiny-note" id="findNote">找到一个，就点亮一颗小石头。找到几个都可以收个尾。</p>
+            </div>
+
+            <div class="flex-sp"></div>
+            <button class="btn btn-green" id="findDone">找到这里，收个尾</button>
+            <p class="tiny-note">找不到也没关系，已经找过的也算数。</p>
           </div>
         </section>
 
@@ -740,6 +825,16 @@
                 <span class="check-dot cd-sand"><svg class="ic"><use href="#i-check"/></svg></span>
                 <span><span class="t">我自己检查了一遍</span><span class="note" style="display:block">看单位和问题对不对</span></span>
               </button>
+            </div>
+
+            <div class="card moment-card">
+              <div class="eyebrow" style="margin-bottom:2px">自己记一件小事</div>
+              <p class="body-sm" style="font-size:12.5px;margin-bottom:10px">今天还做了什么，是你自己想记下的？</p>
+              <div class="moment-row">
+                <input class="moment-input" id="momentInput" type="text" maxlength="16" placeholder="比如：我自己系了鞋带" autocomplete="off" aria-label="写下你做到的一件小事">
+                <button class="btn btn-ghost moment-add" id="momentAdd">记下来</button>
+              </div>
+              <div class="moment-list" id="momentList"></div>
             </div>
 
             <div class="card encourage">
@@ -940,6 +1035,14 @@
               </div>
             </div>
 
+            <div class="card say-card">
+              <div class="eyebrow" style="margin-bottom:2px">可以这样说</div>
+              <div class="say-row"><span class="say-when">他开始拖的时候</span><b>「我陪你打开本子，只看一页。」</b></div>
+              <div class="say-row"><span class="say-when">他说「我不行」的时候</span><b>「我们先找第一个线索，慢慢来。」</b></div>
+              <div class="say-row"><span class="say-when">他情绪满出来的时候</span><b>「我在这儿，先喝口水，等你准备好了再说。」</b></div>
+              <p class="tiny-note" style="text-align:left;margin-top:8px">不催、不评价、不替他做。只把下一步说小一点。</p>
+            </div>
+
             <div class="card observe-card">
               <b>本周小结</b>
               <p id="weekSummary">这 7 天小岛还没有记录。哪一天开始都可以，不用着急。</p>
@@ -991,7 +1094,7 @@
 
             <div class="card">
               <div class="eyebrow" style="margin-bottom:6px">关于</div>
-              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">2.4.0</span></p>
+              <p class="body-sm">安静成长岛 · 给容易分心的孩子一个慢慢长大的小地方。<br>制作人 <b>大圣</b> · 版本 v<span id="appVer">2.5.0</span></p>
               <p class="tiny-note" style="text-align:left;margin-top:10px">不比较 · 不催促 · 不打分 · 纯本地运行</p>
             </div>
 
@@ -1086,6 +1189,6 @@
   </div>
 </div>
 
-<script src="js/app.js?v=2.4.0"></script>
+<script src="js/app.js?v=2.5.0"></script>
 </body>
 </html>

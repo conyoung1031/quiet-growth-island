@@ -109,6 +109,17 @@ QA 参数：`?body=battery`（身体状态联动，含 `unknown`）· `?hour=21`
 - `index.html` 里的 CSS/JS 引用加 `?v=2.3.1` 版本查询串；`scripts/build-web.mjs` 打包时会把 `?v=` 同步成 `package.json` 的版本号。
 - 缓存版本升至 `qgi-v20`；Android `versionCode 10`（`versionName 2.3.1`），发行 APK 同步重打。
 
+## v2.5（2026-12）
+
+这一版把「休息」和「成长」从只能听、只能勾，升级成**孩子可以自己动手、自己写下**的小事；家长端多了可以直接照着说的话。
+
+- **涂一只慢慢鱼**：新增第 15 屏 `fish`。5 种低饱和颜色，点颜色再点鱼身、尾巴、鱼鳍、花纹，涂几笔就算数；涂过的颜色随进度保存，随时可以收尾。入口：休息页「涂慢慢鱼 / 涂色解压」。
+- **找 5 个圆形**：新增第 16 屏 `find`。小场景里藏了 5 个圆形，点对了点亮一颗小石头；点错只轻轻晃一下并提示「再找找看」。找到 1 个、3 个或 5 个都可以收个尾。
+- **自己记一件小事**：成长页新增输入框，孩子可以自己写下今天做到的小事（最多 16 字，保存最近 30 条，随数据导出/恢复）；不做评价，只记录下来。
+- **家长端「可以这样说」**：给出三句可直接用的话——他开始拖的时候 / 他说「我不行」的时候 / 他情绪满出来的时候。
+- **稳定性**：休息页形状/涂色入口改为稳定 `#tileFish / #tileShapes` 选择器，修复少年档切换后切不回中档的问题；`ownMoments` 与涂色进度纳入导出/导入白名单校验。
+- 升至 **2.5.0** / 存档版本 5（不变） / Service Worker 缓存 `qgi-v22` / Android `versionCode 12`（`versionName 2.5.0`）。
+
 ## v2.4（2026-12）
 
 这一版补三块「陪伴体验」的底子：**计时不再怕切后台、点读在手机上真的响、返回键能回家**，并顺手把首页和作业急救的细节再修一遍。
@@ -259,7 +270,7 @@ quiet-growth-island/
 
 Capacitor 8 把整站打包进 APK，离线可用，没有地址栏。包名 `com.conyoung.island`，minSdk 24（Android 7.0+），竖屏锁定。
 
-当前发行版：**2.4.0（versionCode 11）**，v2 签名 + zipalign，产物 `android/app/build/outputs/apk/release/app-release.apk`。
+当前发行版：**2.5.0（versionCode 12）**，v2 签名 + zipalign，产物 `android/app/build/outputs/apk/release/app-release.apk`。
 
 **制作人：大圣**（App 内欢迎页底部、家长小门底部、隐私页「关于」卡均有署名，APK 元数据里也有 `app.author`）。
 

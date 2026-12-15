@@ -67,3 +67,16 @@
 - Android release APK: versionCode 11 / versionName 2.4.0, V2 signed (certificate SHA-256 `fa9a9b5b…`), assets contain `?v=2.4.0` and `qgi-v21`; DEX contains `com.conyoung.island.NativeTts` and `MainActivity`; APK manifest contains `android.intent.action.TTS_SERVICE` query.
 
 **Not fully verified in this pass:** audible TTS output and hardware-back behavior on a physical Android device (no device connected).
+
+
+## v2.5 checks (2026-12-16)
+
+- `node --check js/app.js` passed; `npm run build` produced dist (12 files, 396 KB) with `?v=2.5.0` and SW cache `qgi-v22`.
+- CDP smoke over dist: 16 screens (new `fish`, `find`), rail walk through every screen with no console errors/exceptions.
+- Fish: rest tile opens the fish screen; color + part taps paint parts and persist to localStorage (`progress.fish`); note and chosen color update; back to rest keeps `涂一只慢慢鱼` selected;「涂到这里，收个尾」→ 收尾盒.
+- Find: wrong-shape tap shows「再找找看，它不太像圆形」and shakes; correct taps fill green, light dots (1–5), button text follows count, 5/5 →「5 个都找到了，收个尾」→ 收尾盒; progress persists (`progress.find`).
+- Growth: typing a moment and pressing 记下来 adds it to `ownMoments`, shows in the list with toast, and survives reload; empty input shows a gentle toast.
+- Parent: 「可以这样说」card renders the three scenario scripts; age tier switching teen ↔ mid updates `#tileFish` label/attr correctly via stable `#tileFish` selector; `body.tier-teen` toggles.
+- Android release APK: versionCode 12 / versionName 2.5.0, V2 signed (certificate SHA-256 `fa9a9b5b…`), assets contain `?v=2.5.0`, `qgi-v22`, `scr-fish`/`scr-find`/`momentInput`/`say-card`.
+
+**Not fully verified in this pass:** audible output and real-device interaction for the new activities; import of an exported file containing `ownMoments` was validated by code path only.
