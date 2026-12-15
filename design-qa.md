@@ -56,3 +56,14 @@
 - `npm run build` copies the required files (including the WebP illustration) and writes `2.3.0` into `dist/index.html`.
 
 **Not fully verified in this pass:** step timer completion under headless background throttling (use a visible tab or accelerated demo), full-length real-time rest, audible output on a physical device, Android hardware back, and a release APK rebuild for versionCode 9.
+
+
+## v2.4 checks (2026-12-16)
+
+- `node --check js/app.js` passed; `npm run build` produced dist (12 files, 377 KB) with `?v=2.4.0` and SW cache `qgi-v21`.
+- CDP smoke over local HTTP (dist): all 14 screens load with version `2.4.0`, tag `儿童版`, no console errors/exceptions.
+- Service Worker: registered scope `/`, cache `qgi-v21` populated; offline reload serves cached `index.html` and renders Home (`2.4.0`).
+- Timer regression (`?fast=1`) against dist: breath ends → 「呼吸完了」; move ends → done; step reaches `2:00` → done; rest early finish → `restclose`; leaving rest and returning restores `2.62%` with 「继续休息」.
+- Android release APK: versionCode 11 / versionName 2.4.0, V2 signed (certificate SHA-256 `fa9a9b5b…`), assets contain `?v=2.4.0` and `qgi-v21`; DEX contains `com.conyoung.island.NativeTts` and `MainActivity`; APK manifest contains `android.intent.action.TTS_SERVICE` query.
+
+**Not fully verified in this pass:** audible TTS output and hardware-back behavior on a physical Android device (no device connected).
