@@ -55,7 +55,10 @@ try {
   const html = readFileSync(indexPath, 'utf8');
   const re = /(<span id="appVer">)[^<]*(<\/span>)/;
   if (re.test(html)) {
-    writeFileSync(indexPath, html.replace(re, '$1' + pkg.version + '$2'));
+    let out = html.replace(re, '$1' + pkg.version + '$2');
+    /* CSS/JS 引用的 ?v= 也统一成 package.json 版本，避免缓存旧样式 */
+    out = out.replace(/(href|src)="((?:css|js)\/[^"?]+)\?v=[^"]*"/g, '$1="$2?v=' + pkg.version + '"');
+    writeFileSync(indexPath, out);
     console.log('版本号：v' + pkg.version);
   } else {
     console.warn('  ! index.html 里没有找到 <span id="appVer">，版本号未写入');

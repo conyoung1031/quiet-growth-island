@@ -101,6 +101,14 @@ QA 参数：`?body=battery`（身体状态联动，含 `unknown`）· `?hour=21`
 - **隐私页**：补一行「添加到主屏幕 / 安装 Android APK」的 App 安装提示。
 - 升至 **2.3.0** / 存档版本 5 / Service Worker 缓存 `qgi-v19` / Android `versionCode 9`（`versionName 2.3.0`）。
 
+## v2.3.1（2026-12）
+
+这一版只做一件事：**让更新真的立刻生效**，避免旧缓存把新版本"藏起来"。
+
+- Service Worker 改为「全量网络优先 + 离线回退」：页面文档与 CSS/JS/图标/插画都先取网络，断网才用缓存；发布新版本后联网打开就是最新界面，不再出现新 HTML 配旧样式/旧脚本的混用。
+- `index.html` 里的 CSS/JS 引用加 `?v=2.3.1` 版本查询串；`scripts/build-web.mjs` 打包时会把 `?v=` 同步成 `package.json` 的版本号。
+- 缓存版本升至 `qgi-v20`；Android `versionCode 10`（`versionName 2.3.1`），发行 APK 同步重打。
+
 ## v2.0（2026-12）
 
 这一版不加「更多功能」，只补产品最缺的三块骨头：**记录、拆解、把话说给医生听**。
@@ -241,7 +249,7 @@ quiet-growth-island/
 
 Capacitor 8 把整站打包进 APK，离线可用，没有地址栏。包名 `com.conyoung.island`，minSdk 24（Android 7.0+），竖屏锁定。
 
-当前发行版：**2.3.0（versionCode 9）**，v2 签名 + zipalign，产物 `android/app/build/outputs/apk/release/app-release.apk`。
+当前发行版：**2.3.1（versionCode 10）**，v2 签名 + zipalign，产物 `android/app/build/outputs/apk/release/app-release.apk`。
 
 **制作人：大圣**（App 内欢迎页底部、家长小门底部、隐私页「关于」卡均有署名，APK 元数据里也有 `app.author`）。
 

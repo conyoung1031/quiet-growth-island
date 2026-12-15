@@ -1,34 +1,47 @@
 /* 安静成长岛 · Service Worker
    目标：离线可用，但永远不要把用户"锁死"在旧版本上。
 
-   策略：
-   · 页面文档（/ 与 index.html）→ 网络优先，失败才回退缓存。
-     这样发布新版本后，用户下次打开就能立刻拿到新 HTML。
-   · 静态资源（css/js/icons/manifest）→ 缓存优先（离线秒开），
-     同时后台去网络取一份新副本，下次访问就是最新的（stale-while-revalidate）。
+   策略（v2.3.1 起）：
+   · 所有同源请求（页面文档 + CSS/JS/图标/插画）→ 网络优先，失败才回退缓存。
+     发布新版本后，用户下次联网打开就能立刻拿到新 HTML、新样式、新脚本，
+     不会出现"新页面配旧样式"的混用。
+   · 缓存只作为离线兜底：在线请求成功时顺手更新缓存。
    · 缓存版本随内容变化而递增；activate 时清掉旧版本缓存。
+   · index.html 里的 css/js 引用带 ?v= 版本号，双重确保绕过 HTTP 缓存。
 */
-var CACHE = 'qgi-v19';
+var CACHE = 'qgi-v20';
+var VER = '2.3.1';
 var ASSETS = [
   './',
   './index.html',
-  './css/styles.css',
-  './css/palette.css',
-  './css/fx.css',
-  './css/experience.css',
-  './js/app.js',
+  './css/styles.css?v=' + VER,
+  './css/palette.css?v=' + VER,
+  './css/fx.css?v=' + VER,
+  './css/experience.css?v=' + VER,
+  './js/app.js?v=' + VER,
   './assets/home-island-path.webp',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
 
-/* 需要"网络优先"的路径：应用外壳文档 */
-function isDocument(req) {
-  if (req.mode === 'navigate') return true;
-  var u = new URL(req.url);
-  if (u.origin !== location.origin) return false;
-  return u.pathname === '/' || u.pathname.endsWith('/index.html');
+/* 需要优先取网络的同源资源 */
+function sameOrigin(req) {
+  try {
+    return new URL(req.url).origin === location.origin;
+  } catch (e) { return false; }
+}
+
+function fallback(req) {
+  return caches.match(req).then(function (hit) {
+    if (hit) return hit;
+    /* 版本号查询串不同也能命中离线副本 */
+    return caches.match(req, { ignoreSearch: true }).then(function (hit2) {
+      if (hit2) return hit2;
+      if (req.mode === 'navigate') return caches.match('./index.html');
+      return null;
+    });
+  });
 }
 
 self.addEventListener('install', function (e) {
@@ -51,40 +64,17 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   var req = e.request;
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET' || !sameOrigin(req)) return;
 
-  /* 1) 应用外壳：网络优先，保证版本及时更新 */
-  if (isDocument(req)) {
-    e.respondWith(
-      fetch(req).then(function (res) {
-        if (res && res.ok) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); });
-          return res;
-        }
-        return caches.match(req).then(function (hit) { return hit || caches.match('./index.html'); });
-      }).catch(function () {
-        return caches.match(req).then(function (hit) { return hit || caches.match('./index.html'); });
-      })
-    );
-    return;
-  }
-
-  /* 2) 静态资源：缓存优先 + 后台刷新 */
   e.respondWith(
-    caches.match(req).then(function (hit) {
-      var net = fetch(req).then(function (res) {
-        if (res && res.ok && res.type === 'basic') {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); });
-        }
-        return res;
-      }).catch(function () { return null; });
-
-      if (hit) return hit;
-      return net.then(function (res) {
-        return res || caches.match('./index.html');
-      });
+    fetch(req).then(function (res) {
+      if (res && res.ok && res.type === 'basic') {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+      }
+      return res;
+    }).catch(function () {
+      return fallback(req);
     })
   );
 });
